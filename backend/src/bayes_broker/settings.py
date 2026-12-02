@@ -17,4 +17,6 @@ class Settings(BaseSettings):
     database_url: PostgresDsn
     quantconnect: QuantConnectSettings | None = None
     aws: AwsSettings | None = None
+    # Root for market-data Parquet: an s3:// URI (needs aws) or a local directory.
+    market_data_uri: str = "s3://bayes-broker-market-data"
     engine_poll_seconds: float = 10.0

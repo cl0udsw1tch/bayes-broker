@@ -9,11 +9,15 @@ from collections.abc import Mapping, Sequence
 from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import partial
 from types import MappingProxyType, TracebackType
 from typing import Final, Self, assert_never
 
+from bayes_broker.engine import LocalBacktestEngine
 from bayes_broker.settings import Settings
 
+from . import options_dataset_hist
+from .aws import parquet
 from .brokers import (
     AlpacaPaperTrading,
     InteractiveBrokersPaperTrading,
@@ -22,7 +26,7 @@ from .brokers import (
     TradierPaperTrading,
 )
 from .errors import VendorConfigurationError
-from .ports import BacktestEngine, PaperTradingEngine
+from .ports import BacktestEngine, MarketData, PaperTradingEngine
 from .quantconnect.backtest_engine import QuantConnectBacktestEngine
 from .quantconnect.client import QuantConnectClient
 from .unimplemented import UnimplementedBacktestEngine
@@ -40,6 +44,7 @@ class BacktestVendor(StrEnum):
     ALPHA_VANTAGE = "alpha_vantage"
     DOLTHUB = "dolthub"
     CUTEMARKETS = "cutemarkets"
+    OPTIONS_DATASET_HIST = "options_dataset_hist"
 
 
 class PaperTradingVendor(StrEnum):
@@ -70,6 +75,7 @@ BACKTEST_VENDORS: Final = _index(
     VendorInfo(BacktestVendor.ALPHA_VANTAGE, "Alpha Vantage", implemented=False),
     VendorInfo(BacktestVendor.DOLTHUB, "DoltHub", implemented=False),
     VendorInfo(BacktestVendor.CUTEMARKETS, "CuteMarkets", implemented=False),
+    VendorInfo(BacktestVendor.OPTIONS_DATASET_HIST, options_dataset_hist.NAME, implemented=True),
 )
 
 PAPER_TRADING_VENDORS: Final = _index(
@@ -133,6 +139,8 @@ class VendorCatalog:
         match vendor:
             case BacktestVendor.QUANTCONNECT:
                 return QuantConnectBacktestEngine(self._quantconnect())
+            case BacktestVendor.OPTIONS_DATASET_HIST:
+                return LocalBacktestEngine(self._options_dataset())
             case (
                 BacktestVendor.THETADATA
                 | BacktestVendor.DATABENTO
@@ -160,6 +168,22 @@ class VendorCatalog:
                 return TastytradePaperTrading()
             case _:
                 assert_never(vendor)
+
+    def _options_dataset(self) -> MarketData:
+        root = self._settings.market_data_uri
+        if root.startswith("s3://") and self._settings.aws is None:
+            raise VendorConfigurationError(
+                "Market data is on S3 but AWS credentials are not set (AWS__* in backend/.env)"
+            )
+        return MarketData(
+            name=options_dataset_hist.NAME,
+            coverage=options_dataset_hist.COVERAGE,
+            feed=partial(
+                options_dataset_hist.feed,
+                partial(parquet.connect, self._settings.aws),
+                f"{root}/options-dataset-hist",
+            ),
+        )
 
     def _quantconnect(self) -> QuantConnectClient:
         if self._quantconnect_client is None:

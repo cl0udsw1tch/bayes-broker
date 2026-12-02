@@ -77,7 +77,7 @@ Research behind the vendor choices for backtesting, underlying price data and pa
 | [ThetaData](#thetadata) | Tick NBBO (Standard) | Quotes + trades | Yes (paid) | 2016 on (Standard) | Daily only | $40 / $80 / $160 per month | `THETADATA` (stub) |
 | [ORATS](#orats) | 1 min | Quotes + smoothed IV | **Yes**, cleaned | 2007 on (daily) | None | $599 one-time daily files | `ORATS` (stub) |
 | [Alpha Vantage](#alpha-vantage) | Daily | Quotes | Yes, raw | 2008 on | None (premium only) | $49.99/mo | `ALPHA_VANTAGE` (stub) |
-| [options-dataset-hist](#options-dataset-hist-github) | Daily (4 PM) | Quotes | Yes, raw | 2008–2025 | **Free, no signup** | — | not yet |
+| [options-dataset-hist](#options-dataset-hist-github) | Daily (4 PM) | Quotes | Yes, raw | 2008–2025 | **Free, no signup** | — | `OPTIONS_DATASET_HIST` (**implemented**) |
 | [DoltHub](#dolthub) | Daily, sparse | Quotes | Yes | 2019 on | **Free** | — | `DOLTHUB` (stub) |
 | [lse-data](#lse-data) | 1 s / 30 s bars | Trades only | Partial | Oct 2025 on | **Free** | — | not yet |
 | [IVolatility](#others) | 1-min snapshots | Quotes | Yes | 2011 on | 7-day trial (card likely) | Paid | — |
@@ -192,7 +192,8 @@ Research behind the vendor choices for backtesting, underlying price data and pa
 - **Coverage:** SPY, QQQ and IWM daily chains, **2008–2025**, about 53.4M rows and 1.6 GB of yearly Parquet files. One 4 PM ET snapshot per contract per day.
 - **Columns:** bid/ask with sizes, mark, last, volume, open interest, IV and greeks. Expired contracts are included, as is `underlying_prices.parquet` with daily OHLCV.
 - **Provenance:** a preservation mirror of Philipp Dubach's dataset, whose original went offline in 2026. Its columns match Alpha Vantage's response exactly, so it's likely an Alpha Vantage bulk pull (*inferred*): expect raw-IV outliers, and the rights to redistribute are unclear. Fine for internal testing.
-- **Not intraday.** Our first target anyway for building the local engine with no signup.
+- **Not intraday.**
+- **Implemented:** `vendors/options_dataset_hist.py` streams it from `s3://bayes-broker-market-data/options-dataset-hist/` via DuckDB. Loaded so far: **SPY 2024-01-02 to 2025-12-12** (491 trading-day snapshots; one, 2024-01-15, is a market holiday and is dropped by the join on underlying prices).
 
 ### DoltHub
 
@@ -264,10 +265,10 @@ Paper fills are optimistic everywhere: Alpaca ignores size, tastytrade fills at 
 
 | Capability | Implemented | Stubbed |
 | --- | --- | --- |
-| Backtesting (`BacktestVendor`) | QuantConnect | ThetaData, Databento, Massive, ORATS, Alpha Vantage, DoltHub, CuteMarkets (`UnimplementedBacktestEngine` for now). Once built, each becomes a `MarketData` source (a coverage plus a feed function) run by `engine.LocalBacktestEngine` |
+| Backtesting (`BacktestVendor`) | QuantConnect; options-dataset-hist (via `LocalBacktestEngine`) | ThetaData, Databento, Massive, ORATS, Alpha Vantage, DoltHub, CuteMarkets (`UnimplementedBacktestEngine` for now). Once built, each becomes a `MarketData` source (a coverage plus a feed function) run by `engine.LocalBacktestEngine` |
 | Paper trading (`PaperTradingVendor`) | — | QuantConnect, Alpaca, Interactive Brokers, Tradier, tastytrade |
 
-Discussed but not yet in the catalog: Alpaca as a data provider, options-dataset-hist, lse-data.
+Discussed but not yet in the catalog: Alpaca as a data provider, lse-data.
 
 ## Open questions
 
