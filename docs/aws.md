@@ -46,15 +46,14 @@ The project stores historical market data (Parquet) in S3 in **its own AWS accou
    AWS__ACCOUNT_ID="<12-digit project account id>"
    AWS__ACCESS_KEY_ID="<access key id>"
    AWS__SECRET_ACCESS_KEY="<secret access key>"
-   AWS__REGION="ca-central-1"
+   AWS__REGION="us-east-1"
    ```
 
 4. **Verify:** `.venv/bin/bayes-broker-aws sts get-caller-identity` should print the project account.
-5. **Create the bucket.** New buckets block public access and encrypt at rest (SSE-S3) by default:
+5. **Create the bucket** in us-east-1, either in the console (S3 → Create bucket; the defaults are right) or with the CLI. New buckets block public access and encrypt at rest (SSE-S3) by default. In us-east-1, S3 rejects an explicit `LocationConstraint`, so leave it out:
 
    ```sh
-   .venv/bin/bayes-broker-aws s3api create-bucket --bucket bayes-broker-market-data \
-     --create-bucket-configuration LocationConstraint=ca-central-1
+   .venv/bin/bayes-broker-aws s3api create-bucket --bucket bayes-broker-market-data
    ```
 
 ## Storage class and cost
@@ -64,7 +63,7 @@ Use **S3 Standard**. Backtests re-read the same Parquet files constantly, and Du
 - **Infrequent Access and Glacier Instant Retrieval** charge per GB read ($0.01–0.03/GB), on every backtest.
 - **Glacier Flexible Retrieval and Deep Archive** need a restore lasting minutes to 48 hours before any read.
 
-Reference prices (us-east-1, checked 2026-12-01; ca-central-1 is slightly higher):
+Reference prices (us-east-1, checked 2026-12-01):
 
 | Item | Price |
 | --- | --- |

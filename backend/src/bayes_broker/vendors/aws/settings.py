@@ -12,4 +12,4 @@ class AwsSettings(BaseModel):
     account_id: str = Field(pattern=r"^\d{12}$")
     access_key_id: str
     secret_access_key: SecretStr
-    region: str = "ca-central-1"
+    region: str = "us-east-1"
