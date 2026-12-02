@@ -6,11 +6,14 @@ Each implementation is a subpackage exposing a module-level ``PLUGIN``, so addin
 one means adding a package; nothing central needs editing.
 """
 
+from __future__ import annotations
+
 import importlib
 import pkgutil
 from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType, ModuleType
+from typing import TypeVar
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -25,7 +28,12 @@ class PluginNotFoundError(LookupError):
         super().__init__(f"No {component} plugin {key!r} (available: {options})")
 
 
-def discover[P: Plugin](package: ModuleType, plugin_type: type[P]) -> Mapping[str, P]:
+# A TypeVar rather than PEP 695 syntax: plugin components such as ``pricing`` are bundled
+# into vendor runtimes that run Python 3.11.
+P = TypeVar("P", bound="Plugin")
+
+
+def discover(package: ModuleType, plugin_type: type[P]) -> Mapping[str, P]:
     """Import each subpackage of ``package`` and collect its ``PLUGIN``."""
     found: dict[str, P] = {}
     for module in pkgutil.iter_modules(package.__path__):
@@ -43,7 +51,7 @@ def discover[P: Plugin](package: ModuleType, plugin_type: type[P]) -> Mapping[st
     return MappingProxyType(found)
 
 
-def select[P: Plugin](plugins: Mapping[str, P], key: str, component: str) -> P:
+def select(plugins: Mapping[str, P], key: str, component: str) -> P:
     try:
         return plugins[key]
     except KeyError:

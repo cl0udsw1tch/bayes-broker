@@ -67,6 +67,9 @@ class Algorithm(ABC, Generic[ParametersT]):
     name: ClassVar[str]
     description: ClassVar[str]
     parameters_type: ClassVar[type[AlgorithmParameters]]
+    # Bump when behaviour changes, so configurations fingerprinted under the old
+    # behaviour stay distinct (see fingerprint.py).
+    version: ClassVar[str] = "1"
 
     def __init__(self, parameters: ParametersT) -> None:
         self.parameters = parameters
@@ -83,6 +86,7 @@ class Algorithm(ABC, Generic[ParametersT]):
         chain = context.option_chain(self.parameters.underlying)
         if chain is None:
             return
+        self.observe(context, chain)
         today = context.now.date()
         for trade in context.open_trades():
             # Positions are never held through expiry, so nothing is ever exercised
@@ -94,6 +98,9 @@ class Algorithm(ABC, Generic[ParametersT]):
             return
         if self.should_enter(context, chain) and (order := self.build_entry(context, chain)):
             context.open(order)
+
+    def observe(self, context: AlgorithmContext, chain: OptionChain) -> None:
+        """Record this step's data before any decision. For stateful algorithms."""
 
     def should_enter(self, context: AlgorithmContext, chain: OptionChain) -> bool:
         """Entry filter (e.g. an IV-rank gate). Defaults to always eligible."""

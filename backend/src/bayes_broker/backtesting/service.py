@@ -2,10 +2,10 @@ import asyncio
 import logging
 import uuid
 from collections.abc import Sequence
-from dataclasses import asdict
 from datetime import timedelta
 
 from bayes_broker.algorithm_catalog.service import AlgorithmCatalog
+from bayes_broker.algorithms.serialization import to_json
 from bayes_broker.db.interface import UnitOfWork, UnitOfWorkFactory
 from bayes_broker.users.models import UserId
 from bayes_broker.vendors.interface import BacktestEngine
@@ -47,7 +47,7 @@ class BacktestService:
                 id=BacktestRunId(uuid.uuid4()),
                 created_by_id=created_by,
                 algorithm_key=request.algorithm,
-                parameters=asdict(parameters),
+                parameters=to_json(parameters),
                 vendor=configuration.backtest_vendor,
                 status=BacktestStatus.QUEUED,
                 start_date=request.start_date,

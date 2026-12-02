@@ -63,18 +63,27 @@ src/bayes_broker/
 │   └── dev_header/         Plugin: trusts X-User-Id (development only)
 │
 ├── vendors/                ── Vendor component ───────────────────────────────
-│   ├── interface.py        BacktestEngine, PaperTradingEngine, MarketData, VendorPlugin
-│   ├── manager.py          VendorManager: vendor key → engine
+│   ├── interface.py        BacktestEngine, PaperTradingEngine, MarketData, HistorySource, VendorPlugin
+│   ├── manager.py          VendorManager: vendor key → engine / history source
 │   ├── types.py, errors.py Shared value types and errors
 │   ├── quantconnect/       Plugin: backtests in QuantConnect's cloud
-│   ├── options_dataset_hist/  Plugin: daily SPY chains (Parquet in the object store)
+│   ├── options_dataset_hist/  Plugin: daily SPY chains and history (Parquet in the object store)
+│   ├── mock/               Plugin: deterministic synthetic market for any ticker (history)
 │   └── alpaca/, databento/, thetadata/, …   Planned plugins (declared, not built)
 │
-├── engine/                 Local backtest engine (BacktestSimulation, LocalBacktestEngine)
-├── algorithms/             Trading algorithms: portable, stdlib-only (uploaded to QuantConnect)
+├── pricing/                ── Option pricing component ───────────────────────
+│   ├── interface.py        OptionPricer (price, greeks, implied volatility)
+│   ├── manager.py          create_pricer(key): algorithms select a pricer in their config
+│   └── black_scholes/      Plugin: Black-Scholes-Merton with dividend yield
 │
-├── users/  configuration/  backtesting/  paper_trading/  health/   ── Feature modules
-├── algorithm_catalog/      Algorithm discovery and parameter validation (no database)
+├── inference/              Gaussian state-space inference: Kalman / extended Kalman filtering
+├── engine/                 Local backtest engine (BacktestSimulation, LocalBacktestEngine)
+├── algorithms/             Trading algorithms (iron condor; Kalman filter) + config fingerprint
+│
+├── users/  configuration/  backtesting/  paper_trading/  health/  watchlist/   ── Feature modules
+├── market/                 Historical series for charts: bars, contracts, contract history
+├── analysis/               Runs a Bayesian algorithm over history for the algorithm page
+├── algorithm_catalog/      Algorithm discovery, parameter validation, fingerprints
 └── api/                    HTTP wiring: dependency injection, error → status mapping
 ```
 
@@ -97,13 +106,15 @@ Each extensible component follows the same three-part shape:
 | Database | `db.interface.Database` / `UnitOfWork` | `DATABASE_BACKEND` | `postgres` |
 | Storage | `storage.interface.ObjectStore` | `STORAGE_BACKEND` | `s3`, `local` |
 | Auth | `auth.interface.Authenticator` | `AUTH_BACKEND` | `dev_header` |
-| Vendors | `vendors.interface` ports | The app's configuration (database), per capability | `quantconnect`, `options_dataset_hist`; planned: `alpaca`, `alpha_vantage`, `cutemarkets`, `databento`, `dolthub`, `interactive_brokers`, `massive`, `orats`, `tastytrade`, `thetadata`, `tradier` |
+| Vendors | `vendors.interface` ports | The app's configuration (database), per capability; history sources per request | `quantconnect`, `options_dataset_hist`, `mock`; planned: `alpaca`, `alpha_vantage`, `cutemarkets`, `databento`, `dolthub`, `interactive_brokers`, `massive`, `orats`, `tastytrade`, `thetadata`, `tradier` |
+| Pricing | `pricing.interface.OptionPricer` | The algorithm's configuration (`pricing.model`) | `black_scholes` |
 
 **Vendors** declare capabilities rather than implementing one interface:
 
 - **`backtest_engine`:** the vendor runs backtests itself (QuantConnect).
 - **`market_data`:** the vendor supplies chains, and backtests run on the local engine. A data vendor can be a plain module: a `Coverage` value plus an async generator function `feed(request) -> AsyncIterator[ChainSnapshot]`.
 - **`paper_trading_engine`:** the vendor deploys algorithms against a paper account.
+- **`history`:** the vendor serves historical series (underlying bars, listed contracts, a contract's history) for charts and analysis.
 - **`planned`:** capabilities a vendor will offer but doesn't yet. They're listed in the UI and rejected if selected.
 
 Vendor keys are stored as plain strings, so adding a vendor needs no database migration.
@@ -129,7 +140,7 @@ Each database plugin implements every feature's repository interface (`db/<plugi
 - **External calls live only in plugin packages** (`vendors/<vendor>/`, `storage/<store>/`). The rest of the app depends on the interfaces.
 - **No transaction stays open across a vendor call.** Backtests and paper deployments run as background tasks, taking short transactions between vendor calls.
 - **Concurrency-sensitive writes rely on the database**, not check-then-act. Email uniqueness is a unique index; a paper session's stop is claimed under a row lock (`RUNNING → STOPPING`) before the broker call.
-- **Algorithms never import a vendor SDK.** They use `AlgorithmContext`, and each engine adapts its runtime to it. `algorithms/` stays stdlib-only and Python 3.11-compatible, because it's uploaded into QuantConnect's runtime.
+- **Algorithms never import a vendor SDK.** They use `AlgorithmContext`, and each engine adapts its runtime to it. `algorithms/`, and what they import (`inference/`, `pricing/`, `plugins.py`), use only the stdlib and numpy and stay Python 3.11-compatible, because they're uploaded into QuantConnect's runtime.
 
 ## Trading rules
 
@@ -140,7 +151,9 @@ These are enforced in the shared algorithm template (`algorithms/base.py`) and t
 - **Nothing is held through expiry, and nothing is ever exercised.** Every trade is closed at market on its expiry day, whatever the strategy's own rules say. If it can't be closed because quotes are missing, it's settled without exercising: long legs lapse worthless, and short legs are assigned at intrinsic value (a counterparty's exercise can't be refused). This is logged.
 - **Fills cross the spread by default** (buy at the ask, sell at the bid), plus a per-contract commission.
 
-`algorithms/` currently holds a single test algorithm, the **iron condor**. New algorithms register in `algorithms/__init__.py` (`ALGORITHMS`), and the API picks them up automatically, including a JSON schema for their parameters.
+`algorithms/` holds two test algorithms. The **iron condor** is a rules-based options combo. The **Kalman filter** is a Bayesian model of one contract's premium: joint with the underlying and IV when the data has them, priced through the pricing component, and trading its forecast MAP against the current premium. New algorithms register in `algorithms/__init__.py` (`ALGORITHMS`), and the API picks them up automatically, including a JSON schema for their parameters.
+
+**Configured algorithms.** An algorithm plus its entire configuration is a fixed algorithm, identified by a **fingerprint**: a SHA-256 over the algorithm's key and version and the canonical JSON of the configuration (`algorithms/fingerprint.py`). Change any setting and the fingerprint changes. A configured algorithm will become an immutable record once committed from the (planned) creation page.
 
 ## Extending
 

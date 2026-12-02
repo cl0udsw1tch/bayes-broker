@@ -19,6 +19,7 @@ from .errors import UnknownVendorError, VendorNotImplementedError
 from .interface import (
     BacktestEngine,
     Capability,
+    HistorySource,
     PaperTradingEngine,
     VendorContext,
     VendorKey,
@@ -29,6 +30,7 @@ from .interface import (
 # local engine runs on.
 _BACKTEST_CAPABILITIES = frozenset({Capability.BACKTESTING, Capability.MARKET_DATA})
 _PAPER_TRADING_CAPABILITIES = frozenset({Capability.PAPER_TRADING})
+_HISTORY_CAPABILITIES = frozenset({Capability.HISTORY})
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +54,7 @@ class VendorManager:
         self._context = VendorContext(store=store, resources=self._resources)
         self._backtest_engines: dict[VendorKey, BacktestEngine] = {}
         self._paper_trading_engines: dict[VendorKey, PaperTradingEngine] = {}
+        self._history_sources: dict[VendorKey, HistorySource] = {}
 
     @classmethod
     def discover(cls, store: ObjectStore) -> Self:
@@ -73,6 +76,17 @@ class VendorManager:
 
     def paper_trading_options(self) -> Sequence[VendorOption]:
         return self._options(_PAPER_TRADING_CAPABILITIES)
+
+    def history_options(self) -> Sequence[VendorOption]:
+        return [option for option in self._options(_HISTORY_CAPABILITIES) if option.implemented]
+
+    def history_source(self, key: VendorKey) -> HistorySource:
+        if key not in self._history_sources:
+            plugin = self._plugin(key)
+            if plugin.history is None:
+                raise self._missing(plugin, Capability.HISTORY, "historical data")
+            self._history_sources[key] = plugin.history(self._context)
+        return self._history_sources[key]
 
     def backtest_engine(self, key: VendorKey) -> BacktestEngine:
         if key not in self._backtest_engines:

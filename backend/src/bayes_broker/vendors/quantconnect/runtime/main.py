@@ -27,6 +27,7 @@ from bayes_broker.algorithms.market import (
     OptionRight,
 )
 from bayes_broker.algorithms.orders import ComboOrder, Trade
+from bayes_broker.algorithms.serialization import from_json
 
 _OPEN_PREFIX = "open:"
 _CLOSE_PREFIX = "close:"
@@ -151,7 +152,7 @@ class BayesBrokerAlgorithm(QCAlgorithm):
     def initialize(self) -> None:
         algorithm_type = ALGORITHMS[RUN["algorithm"]]
         self._algorithm: Algorithm[Any] = algorithm_type(
-            algorithm_type.parameters_type(**RUN["parameters"])
+            from_json(algorithm_type.parameters_type, RUN["parameters"])
         )
         self.set_start_date(date.fromisoformat(RUN["start"]))
         self.set_end_date(date.fromisoformat(RUN["end"]))

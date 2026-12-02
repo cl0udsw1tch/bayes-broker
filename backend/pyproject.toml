@@ -10,6 +10,7 @@ dependencies = [
     "email-validator>=2.2",
     "fastapi>=0.165",
     "httpx>=0.29",
+    "numpy>=2.3",
     "pydantic>=2.14",
     "pydantic-settings>=2.16",
     "sqlalchemy[asyncio]>=2.1",
@@ -45,9 +46,13 @@ ignore = ["PLR0911", "PLR0913", "PLR2004"]
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "parents"
 
-# Code uploaded into vendor runtimes (QuantConnect runs Python 3.11).
+# Code uploaded into vendor runtimes (QuantConnect runs Python 3.11): algorithms and
+# everything they import.
 [tool.ruff.per-file-target-version]
 "src/bayes_broker/algorithms/**" = "py311"
+"src/bayes_broker/inference/**" = "py311"
+"src/bayes_broker/pricing/**" = "py311"
+"src/bayes_broker/plugins.py" = "py311"
 "src/bayes_broker/vendors/quantconnect/runtime/**" = "py311"
 
 [tool.mypy]

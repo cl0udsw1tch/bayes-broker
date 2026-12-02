@@ -5,9 +5,17 @@ from typing import Any
 from pydantic import TypeAdapter, ValidationError
 
 from bayes_broker.algorithms import ALGORITHMS, Algorithm, AlgorithmParameters
+from bayes_broker.algorithms.fingerprint import fingerprint
+from bayes_broker.algorithms.serialization import to_json
 from bayes_broker.json_types import JsonObject, JsonValue
 
 from .errors import InvalidParametersError, UnknownAlgorithmError
+
+
+@dataclass(frozen=True, slots=True)
+class Equation:
+    label: str
+    latex: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,14 +23,18 @@ class AlgorithmDescriptor:
     key: str
     name: str
     description: str
+    version: str
+    analyzable: bool  # Can be analysed over a contract's history (a Bayesian algorithm).
+    equations: tuple[Equation, ...]
     parameters_schema: JsonObject
+    defaults: JsonObject
 
 
 class AlgorithmCatalog:
     """Server-side view of the portable ``algorithms`` registry.
 
-    The algorithms themselves are stdlib-only (they run inside vendor runtimes),
-    so discovery and parameter validation with pydantic live here instead.
+    The algorithms themselves are portable (they run inside vendor runtimes), so
+    discovery and parameter validation with pydantic live here instead.
     """
 
     def __init__(self) -> None:
@@ -31,15 +43,21 @@ class AlgorithmCatalog:
         }
 
     def all(self) -> Sequence[AlgorithmDescriptor]:
-        return [
-            AlgorithmDescriptor(
-                key=algorithm.key,
-                name=algorithm.name,
-                description=algorithm.description,
-                parameters_schema=self._adapters[algorithm.key].json_schema(),
-            )
-            for algorithm in ALGORITHMS.values()
-        ]
+        return [self.describe(key) for key in ALGORITHMS]
+
+    def describe(self, key: str) -> AlgorithmDescriptor:
+        algorithm = self.resolve(key)
+        equations = getattr(algorithm, "equations", ())
+        return AlgorithmDescriptor(
+            key=algorithm.key,
+            name=algorithm.name,
+            description=algorithm.description,
+            version=algorithm.version,
+            analyzable=callable(getattr(algorithm, "analyze", None)),
+            equations=tuple(Equation(label, latex) for label, latex in equations),
+            parameters_schema=self._adapters[algorithm.key].json_schema(),
+            defaults=to_json(algorithm.parameters_type()),
+        )
 
     def resolve(self, key: str) -> type[Algorithm[Any]]:
         try:
@@ -60,3 +78,7 @@ class AlgorithmCatalog:
             return self._adapters[key].validate_python(dict(raw))
         except ValidationError as error:
             raise InvalidParametersError(str(error)) from error
+
+    def fingerprint(self, key: str, parameters: AlgorithmParameters) -> str:
+        """The identity of this algorithm under this exact configuration."""
+        return fingerprint(key, self.resolve(key).version, parameters)

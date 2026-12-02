@@ -1,8 +1,8 @@
 import logging
 from collections.abc import Sequence
-from dataclasses import asdict
 
 from bayes_broker.algorithm_catalog.service import AlgorithmCatalog
+from bayes_broker.algorithms.serialization import to_json
 from bayes_broker.db.interface import UnitOfWork, UnitOfWorkFactory
 from bayes_broker.users.models import UserId
 from bayes_broker.vendors.manager import VendorManager
@@ -44,7 +44,7 @@ class PaperTradingService:
             trading_session = PaperTradingSession(
                 created_by_id=created_by,
                 algorithm_key=request.algorithm,
-                parameters=asdict(parameters),
+                parameters=to_json(parameters),
                 vendor=vendor,
                 status=PaperTradingStatus.PENDING,
                 initial_cash=request.initial_cash or configuration.default_initial_cash,

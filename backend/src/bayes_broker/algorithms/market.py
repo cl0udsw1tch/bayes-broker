@@ -8,7 +8,7 @@ Python 3.11.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 
 
@@ -24,6 +24,23 @@ class OptionContract:
     strike: float
     right: OptionRight
 
+    @property
+    def symbol(self) -> str:
+        """Compact OCC symbol, e.g. ``SPY250620C00590000`` (root, yymmdd, C/P, strike x 1000)."""
+        right = "C" if self.right is OptionRight.CALL else "P"
+        return f"{self.underlying}{self.expiry:%y%m%d}{right}{round(self.strike * 1000):08d}"
+
+    @classmethod
+    def from_symbol(cls, symbol: str) -> OptionContract:
+        """Parse an OCC symbol, compact or space-padded."""
+        compact = symbol.replace(" ", "")
+        root, tail = compact[:-15], compact[-15:]
+        if not root or tail[6] not in "CP" or not tail[:6].isdigit() or not tail[7:].isdigit():
+            raise ValueError(f"Not an OCC option symbol: {symbol!r}")
+        expiry = date(2000 + int(tail[0:2]), int(tail[2:4]), int(tail[4:6]))
+        right = OptionRight.CALL if tail[6] == "C" else OptionRight.PUT
+        return cls(root, expiry, int(tail[7:]) / 1000, right)
+
 
 @dataclass(frozen=True, slots=True)
 class Greeks:
@@ -38,6 +55,22 @@ class OptionQuote:
     contract: OptionContract
     bid: float
     ask: float
+    implied_volatility: float | None = None
+    greeks: Greeks | None = None
+
+    @property
+    def mid(self) -> float:
+        return (self.bid + self.ask) / 2
+
+
+@dataclass(frozen=True, slots=True)
+class ContractObservation:
+    """One snapshot of a single option contract, with whatever the source provides."""
+
+    time: datetime
+    bid: float
+    ask: float
+    underlying_price: float | None = None
     implied_volatility: float | None = None
     greeks: Greeks | None = None
 

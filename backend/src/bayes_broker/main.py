@@ -5,6 +5,7 @@ from fastapi import FastAPI
 
 from bayes_broker.algorithm_catalog.router import router as algorithms_router
 from bayes_broker.algorithm_catalog.service import AlgorithmCatalog
+from bayes_broker.analysis.router import router as analysis_router
 from bayes_broker.api.errors import register_exception_handlers
 from bayes_broker.auth.manager import create_authenticator
 from bayes_broker.backtesting.router import router as backtesting_router
@@ -12,11 +13,13 @@ from bayes_broker.configuration.router import router as configuration_router
 from bayes_broker.container import Container
 from bayes_broker.db.manager import create_database
 from bayes_broker.health.router import router as health_router
+from bayes_broker.market.router import router as market_router
 from bayes_broker.paper_trading.router import router as paper_trading_router
 from bayes_broker.settings import Settings
 from bayes_broker.storage.manager import create_store
 from bayes_broker.users.router import router as users_router
 from bayes_broker.vendors.manager import VendorManager
+from bayes_broker.watchlist.router import router as watchlist_router
 
 
 @asynccontextmanager
@@ -47,6 +50,9 @@ def create_app() -> FastAPI:
         users_router,
         configuration_router,
         algorithms_router,
+        analysis_router,
+        market_router,
+        watchlist_router,
         backtesting_router,
         paper_trading_router,
     ):

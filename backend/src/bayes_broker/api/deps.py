@@ -6,14 +6,17 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request, status
 
 from bayes_broker.algorithm_catalog.service import AlgorithmCatalog
+from bayes_broker.analysis.service import AnalysisService
 from bayes_broker.backtesting.service import BacktestService
 from bayes_broker.configuration.service import ConfigurationService
 from bayes_broker.container import Container
 from bayes_broker.health.service import HealthService
+from bayes_broker.market.service import MarketService
 from bayes_broker.paper_trading.service import PaperTradingService
 from bayes_broker.users.errors import UserNotFoundError
 from bayes_broker.users.models import User
 from bayes_broker.users.service import UserService
+from bayes_broker.watchlist.service import WatchlistService
 
 
 def get_container(request: Request) -> Container:
@@ -57,12 +60,27 @@ def get_health_service(container: ContainerDep) -> HealthService:
     return HealthService(container.database.unit_of_work)
 
 
+def get_market_service(container: ContainerDep) -> MarketService:
+    return MarketService(container.vendors)
+
+
+def get_watchlist_service(container: ContainerDep) -> WatchlistService:
+    return WatchlistService(container.database.unit_of_work)
+
+
+def get_analysis_service(container: ContainerDep) -> AnalysisService:
+    return AnalysisService(container.vendors, container.algorithms)
+
+
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 ConfigurationServiceDep = Annotated[ConfigurationService, Depends(get_configuration_service)]
 AlgorithmCatalogDep = Annotated[AlgorithmCatalog, Depends(get_algorithm_catalog)]
 BacktestServiceDep = Annotated[BacktestService, Depends(get_backtest_service)]
 PaperTradingServiceDep = Annotated[PaperTradingService, Depends(get_paper_trading_service)]
 HealthServiceDep = Annotated[HealthService, Depends(get_health_service)]
+MarketServiceDep = Annotated[MarketService, Depends(get_market_service)]
+WatchlistServiceDep = Annotated[WatchlistService, Depends(get_watchlist_service)]
+AnalysisServiceDep = Annotated[AnalysisService, Depends(get_analysis_service)]
 
 
 async def get_current_user(

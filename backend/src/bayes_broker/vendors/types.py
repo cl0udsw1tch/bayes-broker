@@ -7,7 +7,7 @@ from enum import StrEnum
 from typing import NewType
 
 from bayes_broker.algorithms import AlgorithmParameters
-from bayes_broker.algorithms.market import OptionChain
+from bayes_broker.algorithms.market import OptionChain, OptionContract
 
 EngineHandle = NewType("EngineHandle", str)
 """Opaque identifier for a submitted run. Only the engine that issued it interprets it."""
@@ -130,3 +130,24 @@ class ChainRequest:
     min_dte: int
     max_dte: int
     strikes_each_side: int
+
+
+@dataclass(frozen=True, slots=True)
+class PriceBar:
+    time: datetime
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ContractListing:
+    """A contract quoted on a given date, for choosing one to analyse or trade."""
+
+    contract: OptionContract
+    bid: float
+    ask: float
+    implied_volatility: float | None = None
+    delta: float | None = None

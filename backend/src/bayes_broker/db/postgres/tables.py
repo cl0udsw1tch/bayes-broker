@@ -31,6 +31,7 @@ from bayes_broker.backtesting.models import BacktestRun, BacktestRunResult, Back
 from bayes_broker.configuration.models import SINGLETON_ID, AppConfiguration
 from bayes_broker.paper_trading.models import PaperTradingSession, PaperTradingStatus
 from bayes_broker.users.models import User
+from bayes_broker.watchlist.models import TrackedTicker
 
 from .types import enum_column
 
@@ -145,6 +146,14 @@ paper_trading_sessions: Final = Table(
     CheckConstraint("initial_cash > 0", name="positive_initial_cash"),
 )
 
+tracked_tickers: Final = Table(
+    "tracked_tickers",
+    metadata,
+    Column("symbol", String(16), primary_key=True),
+    Column("added_by_id", Uuid, ForeignKey("users.id", ondelete="SET NULL")),
+    Column("added_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
+)
+
 _registry: Final = registry(metadata=metadata)
 
 
@@ -157,3 +166,4 @@ def map_entities() -> None:
     _registry.map_imperatively(BacktestRun, backtest_runs)
     _registry.map_imperatively(BacktestRunResult, backtest_results)
     _registry.map_imperatively(PaperTradingSession, paper_trading_sessions)
+    _registry.map_imperatively(TrackedTicker, tracked_tickers)
