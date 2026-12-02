@@ -5,7 +5,7 @@ Research platform for measuring the efficacy of options trading strategies throu
 | Part        | Stack                                                          | Status      |
 | ----------- | -------------------------------------------------------------- | ----------- |
 | `frontend/` | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4  | Scaffolded  |
-| `backend/`  | Python — strategy research; backtests run on QuantConnect (LEAN) cloud | Not started |
+| `backend/`  | Python 3.12+, FastAPI, SQLAlchemy 2 (async), Alembic; backtests run on QuantConnect | Scaffolded |
 | Database    | PostgreSQL 18, owned by the backend (schema and migrations)    | Local setup below |
 
 The backend is the only service that talks to the database. The frontend reads and writes exclusively through the backend's HTTP API, called server-side.
@@ -81,4 +81,59 @@ Connection URL: `postgresql://<your macOS username>@localhost:5432/bayes_broker`
 
 ## Backend
 
-To be defined.
+### Setup
+
+```sh
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -e . --group dev
+cp .env.example .env                                   # set DATABASE_URL; QuantConnect creds optional
+.venv/bin/alembic upgrade head                         # creates tables and the configuration row
+.venv/bin/bayes-broker-register-user you@example.com "Your Name"
+.venv/bin/uvicorn bayes_broker.main:create_app --factory --reload
+```
+
+The API runs at <http://localhost:8000> (interactive docs at `/docs`). Until real authentication exists, requests identify the user with an `X-User-Id` header; that lives in one dependency (`api/deps.py:get_current_user`), so swapping in real auth touches nothing else.
+
+Checks: `.venv/bin/ruff check src migrations`, `.venv/bin/ruff format src migrations`, `.venv/bin/mypy` (strict).
+
+### Structure
+
+```
+backend/src/bayes_broker/
+├── algorithms/          # Algorithm interface + implementations. Stdlib-only, Python 3.11:
+│                        #   uploaded verbatim into vendor runtimes (QuantConnect).
+├── vendors/             # Every external API call lives here.
+│   ├── ports.py         #   Capability interfaces: BacktestEngine, PaperTradingEngine, MarketDataProvider
+│   ├── catalog.py       #   VendorCatalog: the one place a vendor id becomes an engine
+│   ├── quantconnect/    #   Implemented: REST client, backtest engine, LEAN runtime host
+│   ├── local_engine.py  #   Stub: in-house engine fed by any MarketDataProvider
+│   ├── market_data.py   #   Stubs: ThetaData, Databento, Massive, ORATS, Alpha Vantage, DoltHub, CuteMarkets
+│   └── brokers.py       #   Stubs: paper trading on QuantConnect, Alpaca, IBKR, Tradier, tastytrade
+├── backtesting/         # Feature modules, each with models / repository / service / schemas / router
+├── paper_trading/
+├── configuration/       #   App-wide settings row (vendor choices, default cash)
+├── users/
+├── health/
+├── algorithm_catalog/   # Algorithm discovery + parameter validation (no database)
+├── db/                  # Declarative base, Database, UnitOfWork
+└── api/                 # Dependency wiring and error → HTTP status mapping
+```
+
+### Rules the layout enforces
+
+- **Database queries only in `repository.py`.** Services get repositories through a `UnitOfWork` (one transaction per `async with`) and never see a session.
+- **External API calls only in `vendors/`.** Services depend on the ports in `vendors/ports.py` and get implementations from `VendorCatalog`, so they never import a concrete vendor.
+- **No transaction stays open across a vendor call.** Backtests and paper deployments run as background tasks that take short transactions between vendor calls.
+- **Algorithms never import a vendor SDK.** They talk to `AlgorithmContext`; each engine adapts its own runtime to it (see `vendors/quantconnect/runtime/main.py`).
+
+### Extending
+
+- **New algorithm:** subclass `Algorithm` (or `CreditSpreadAlgorithm`) in `algorithms/`, declare `key`, `name`, `description` and a frozen `parameters_type` dataclass, implement `universe` / `build_entry` / `should_exit`, and add it to `ALGORITHMS`. The API picks it up, including a JSON schema for its parameters.
+- **New vendor:** implement the relevant port under `vendors/`, add the enum member and `VendorInfo` in `catalog.py` (mark `implemented=True`), wire it in the catalog's `match`, and add an Alembic migration for the widened CHECK constraint.
+
+### Known gaps
+
+- QuantConnect's API needs the paid Researcher tier, so `vendors/quantconnect` hasn't been exercised against the live API; its response models follow the docs and may need adjusting.
+- Background runs are in-process (`BackgroundTasks`): a server restart strands runs in `queued`/`running`. A job queue (e.g. arq) is the fix once that matters.
+- Authentication is a placeholder header (see Setup).
