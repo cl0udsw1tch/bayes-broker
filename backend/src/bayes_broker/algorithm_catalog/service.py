@@ -77,8 +77,18 @@ class AlgorithmCatalog:
         try:
             return self._adapters[key].validate_python(dict(raw))
         except ValidationError as error:
-            raise InvalidParametersError(str(error)) from error
+            raise InvalidParametersError(_describe(error)) from error
 
     def fingerprint(self, key: str, parameters: AlgorithmParameters) -> str:
         """The identity of this algorithm under this exact configuration."""
         return fingerprint(key, self.resolve(key).version, parameters)
+
+
+def _describe(error: ValidationError) -> str:
+    """One line per problem, e.g. "prior: lookback_bars must be at least 3"."""
+    problems = []
+    for item in error.errors(include_url=False):
+        location = ".".join(str(part) for part in item["loc"])
+        message = item["msg"].removeprefix("Value error, ")
+        problems.append(f"{location}: {message}" if location else message)
+    return "\n".join(problems)

@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from bayes_broker.api.deps import AlgorithmCatalogDep, CurrentUser
 
+from .errors import AlgorithmNotFoundError, UnknownAlgorithmError
 from .schemas import AlgorithmRead
 
 router = APIRouter(prefix="/algorithms", tags=["algorithms"])
@@ -16,4 +17,7 @@ async def list_algorithms(_: CurrentUser, algorithms: AlgorithmCatalogDep) -> li
 async def read_algorithm(
     key: str, _: CurrentUser, algorithms: AlgorithmCatalogDep
 ) -> AlgorithmRead:
-    return AlgorithmRead.model_validate(algorithms.describe(key))
+    try:
+        return AlgorithmRead.model_validate(algorithms.describe(key))
+    except UnknownAlgorithmError as error:
+        raise AlgorithmNotFoundError(str(error)) from error
