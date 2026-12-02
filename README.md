@@ -10,6 +10,8 @@ Research platform for measuring the efficacy of options trading strategies throu
 
 The backend is the only service that talks to the database. The frontend reads and writes exclusively through the backend's HTTP API, called server-side.
 
+Vendor research (backtesting engines, historical options data, underlying prices, paper trading) and the reasoning behind current choices: [docs/vendors.md](docs/vendors.md).
+
 ## Frontend
 
 ### Prerequisites
