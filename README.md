@@ -105,12 +105,14 @@ Checks: `.venv/bin/ruff check src migrations`, `.venv/bin/ruff format src migrat
 backend/src/bayes_broker/
 ├── algorithms/          # Algorithm interface + implementations. Stdlib-only, Python 3.11:
 │                        #   uploaded verbatim into vendor runtimes (QuantConnect).
+├── engine/              # In-house backtest engine (OOP). BacktestSimulation replays option
+│                        #   chains through an algorithm; LocalBacktestEngine drives it from a
+│                        #   vendor's MarketData feed. Collaborators: Portfolio, FillModel, StepContext.
 ├── vendors/             # Every external API call lives here.
-│   ├── ports.py         #   Capability interfaces: BacktestEngine, PaperTradingEngine, MarketDataProvider
+│   ├── ports.py         #   Contracts: BacktestEngine, PaperTradingEngine, MarketData (+ ChainFeed)
 │   ├── catalog.py       #   VendorCatalog: the one place a vendor id becomes an engine
 │   ├── quantconnect/    #   Implemented: REST client, backtest engine, LEAN runtime host
-│   ├── local_engine.py  #   Stub: in-house engine fed by any MarketDataProvider
-│   ├── market_data.py   #   Stubs: ThetaData, Databento, Massive, ORATS, Alpha Vantage, DoltHub, CuteMarkets
+│   ├── unimplemented.py #   Placeholder engine for data vendors not built yet
 │   └── brokers.py       #   Stubs: paper trading on QuantConnect, Alpaca, IBKR, Tradier, tastytrade
 ├── backtesting/         # Feature modules, each with models / repository / service / schemas / router
 ├── paper_trading/
@@ -132,10 +134,12 @@ backend/src/bayes_broker/
 ### Extending
 
 - **New algorithm:** subclass `Algorithm` (or `CreditSpreadAlgorithm`) in `algorithms/`, declare `key`, `name`, `description` and a frozen `parameters_type` dataclass, implement `universe` / `build_entry` / `should_exit`, and add it to `ALGORITHMS`. The API picks it up, including a JSON schema for its parameters.
-- **New vendor:** implement the relevant port under `vendors/`, add the enum member and `VendorInfo` in `catalog.py` (mark `implemented=True`), wire it in the catalog's `match`, and add an Alembic migration for the widened CHECK constraint.
+- **New data vendor:** a vendor doesn't need to be a class. Write a module under `vendors/` with an async generator `feed(request: ChainRequest) -> AsyncIterator[ChainSnapshot]` and a `Coverage` describing what it serves (tickers, dates, interval, quotes vs trades, intraday windows). In `catalog.py`, wrap it as `MarketData(name, coverage, feed)` (bind credentials with `functools.partial`), return `LocalBacktestEngine(market_data)` from the catalog's `match`, and mark its `VendorInfo` `implemented=True`.
+- **New engine vendor** (runs backtests itself, like QuantConnect) or **paper broker:** implement `BacktestEngine` / `PaperTradingEngine` from `vendors/ports.py` and wire it the same way. A new enum member also needs an Alembic migration for the widened CHECK constraint.
 
 ### Known gaps
 
 - QuantConnect's API needs the paid Researcher tier, so `vendors/quantconnect` hasn't been exercised against the live API; its response models follow the docs and may need adjusting.
 - Background runs are in-process (`BackgroundTasks`): a server restart strands runs in `queued`/`running`. A job queue (e.g. arq) is the fix once that matters.
+- The local engine has no margin or buying-power model (position limits come from `max_open_trades`), settles expiries as cash at intrinsic value, and fills orders against the snapshot that triggered them. It runs in the API process, so long intraday replays should move to a worker.
 - Authentication is a placeholder header (see Setup).

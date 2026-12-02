@@ -1,14 +1,16 @@
-"""Capability interfaces vendors implement. Services depend on these, never on a vendor."""
+"""Contracts between the app and vendors. Services depend on these, never on a vendor."""
 
-from collections.abc import AsyncIterator
-from datetime import datetime, timedelta
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass
 from typing import Protocol
 
 from .types import (
     BacktestProgress,
     BacktestResult,
     BacktestSpec,
+    ChainRequest,
     ChainSnapshot,
+    Coverage,
     DeploymentProgress,
     EngineHandle,
     PaperTradingSpec,
@@ -17,6 +19,10 @@ from .types import (
 
 class BacktestEngine(Protocol):
     """Runs an algorithm over historical data."""
+
+    def validate(self, spec: BacktestSpec) -> None:
+        """Raise ``CoverageError`` if this engine can't run ``spec``."""
+        ...
 
     async def submit(self, spec: BacktestSpec) -> EngineHandle: ...
 
@@ -35,9 +41,15 @@ class PaperTradingEngine(Protocol):
     async def stop(self, handle: EngineHandle) -> None: ...
 
 
-class MarketDataProvider(Protocol):
-    """Historical option chains, for engines that don't bundle their own data."""
+type ChainFeed = Callable[[ChainRequest], AsyncIterator[ChainSnapshot]]
+"""Streams chain snapshots in time order. Any async generator function fits, so a
+data vendor can be a plain module function rather than a class."""
 
-    def chain_history(
-        self, underlying: str, start: datetime, end: datetime, interval: timedelta
-    ) -> AsyncIterator[ChainSnapshot]: ...
+
+@dataclass(frozen=True, slots=True)
+class MarketData:
+    """A historical options data source: what it covers, and how to stream it."""
+
+    name: str
+    coverage: Coverage
+    feed: ChainFeed

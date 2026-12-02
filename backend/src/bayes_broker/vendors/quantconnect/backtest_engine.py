@@ -64,6 +64,10 @@ class QuantConnectBacktestEngine(BacktestEngine):
         self._project_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     @override
+    def validate(self, spec: BacktestSpec) -> None:
+        """Nothing to check up front: QuantConnect validates symbols and dates when it runs."""
+
+    @override
     async def submit(self, spec: BacktestSpec) -> EngineHandle:
         project_name = f"bayes-broker/{spec.algorithm_key}"
         # Runs of one algorithm share a project, and each run rewrites run_config.py.

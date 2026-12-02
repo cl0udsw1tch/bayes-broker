@@ -22,24 +22,15 @@ from .brokers import (
     TradierPaperTrading,
 )
 from .errors import VendorConfigurationError
-from .local_engine import LocalBacktestEngine
-from .market_data import (
-    AlphaVantageProvider,
-    CuteMarketsProvider,
-    DatabentoProvider,
-    DoltHubProvider,
-    MassiveProvider,
-    OratsProvider,
-    ThetaDataProvider,
-)
 from .ports import BacktestEngine, PaperTradingEngine
 from .quantconnect.backtest_engine import QuantConnectBacktestEngine
 from .quantconnect.client import QuantConnectClient
+from .unimplemented import UnimplementedBacktestEngine
 
 
 class BacktestVendor(StrEnum):
     """Where a backtest's market data comes from. QuantConnect also executes the
-    backtest in its own cloud; the others feed the in-house engine."""
+    backtest in its own cloud; the others are data feeds for ``engine.LocalBacktestEngine``."""
 
     QUANTCONNECT = "quantconnect"
     THETADATA = "thetadata"
@@ -142,20 +133,16 @@ class VendorCatalog:
         match vendor:
             case BacktestVendor.QUANTCONNECT:
                 return QuantConnectBacktestEngine(self._quantconnect())
-            case BacktestVendor.THETADATA:
-                return LocalBacktestEngine(ThetaDataProvider())
-            case BacktestVendor.DATABENTO:
-                return LocalBacktestEngine(DatabentoProvider())
-            case BacktestVendor.MASSIVE:
-                return LocalBacktestEngine(MassiveProvider())
-            case BacktestVendor.ORATS:
-                return LocalBacktestEngine(OratsProvider())
-            case BacktestVendor.ALPHA_VANTAGE:
-                return LocalBacktestEngine(AlphaVantageProvider())
-            case BacktestVendor.DOLTHUB:
-                return LocalBacktestEngine(DoltHubProvider())
-            case BacktestVendor.CUTEMARKETS:
-                return LocalBacktestEngine(CuteMarketsProvider())
+            case (
+                BacktestVendor.THETADATA
+                | BacktestVendor.DATABENTO
+                | BacktestVendor.MASSIVE
+                | BacktestVendor.ORATS
+                | BacktestVendor.ALPHA_VANTAGE
+                | BacktestVendor.DOLTHUB
+                | BacktestVendor.CUTEMARKETS
+            ):
+                return UnimplementedBacktestEngine(BACKTEST_VENDORS[vendor].name)
             case _:
                 assert_never(vendor)
 

@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from enum import StrEnum
 from typing import NewType
 
@@ -95,3 +95,38 @@ class DeploymentProgress:
 class ChainSnapshot:
     time: datetime
     chain: OptionChain
+
+
+@dataclass(frozen=True, slots=True)
+class SessionWindow:
+    """A slice of the trading day, in exchange-local (New York) time."""
+
+    start: time
+    end: time
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Coverage:
+    """The slice of the options market a data source can serve."""
+
+    underlyings: frozenset[str] | None  # None: any listed underlying
+    start: date | None
+    end: date | None
+    interval: timedelta  # Finest spacing between snapshots.
+    quotes: bool  # Bid/ask quotes, as opposed to bars built from trades.
+    greeks: bool
+    windows: tuple[SessionWindow, ...] = ()  # Empty: the full session.
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ChainRequest:
+    """What an engine asks a data source for. Sources should send no more than
+    this, though the engine filters to the algorithm's universe regardless."""
+
+    underlying: str
+    start: date
+    end: date
+    interval: timedelta
+    min_dte: int
+    max_dte: int
+    strikes_each_side: int

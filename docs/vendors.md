@@ -264,7 +264,7 @@ Paper fills are optimistic everywhere: Alpaca ignores size, tastytrade fills at 
 
 | Capability | Implemented | Stubbed |
 | --- | --- | --- |
-| Backtesting (`BacktestVendor`) | QuantConnect | ThetaData, Databento, Massive, ORATS, Alpha Vantage, DoltHub, CuteMarkets. Each runs through `LocalBacktestEngine` + `MarketDataProvider` |
+| Backtesting (`BacktestVendor`) | QuantConnect | ThetaData, Databento, Massive, ORATS, Alpha Vantage, DoltHub, CuteMarkets (`UnimplementedBacktestEngine` for now). Once built, each becomes a `MarketData` source (a coverage plus a feed function) run by `engine.LocalBacktestEngine` |
 | Paper trading (`PaperTradingVendor`) | — | QuantConnect, Alpaca, Interactive Brokers, Tradier, tastytrade |
 
 Discussed but not yet in the catalog: Alpaca as a data provider, options-dataset-hist, lse-data.

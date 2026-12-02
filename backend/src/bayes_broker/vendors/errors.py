@@ -10,6 +10,10 @@ class VendorRequestError(VendorError):
     """The vendor rejected a request or returned something unusable."""
 
 
+class CoverageError(VendorError):
+    """The request falls outside what the vendor's data covers."""
+
+
 class VendorNotImplementedError(VendorError):
     """The vendor is known to the catalog but its adapter isn't built yet."""
 

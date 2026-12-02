@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import uuid
 from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import timedelta
@@ -36,10 +37,8 @@ class BacktestService:
         parameters = self._algorithms.parse_parameters(request.algorithm, request.parameters)
         async with self._unit_of_work() as uow:
             configuration = await uow.configuration.get()
-            # Resolve the engine now so a misconfigured vendor is reported to the
-            # caller instead of surfacing later as a failed run.
-            self._vendors.backtest_engine(configuration.backtest_vendor)
             run = BacktestRun(
+                id=BacktestRunId(uuid.uuid4()),
                 created_by_id=created_by,
                 algorithm_key=request.algorithm,
                 parameters=asdict(parameters),
@@ -49,6 +48,9 @@ class BacktestService:
                 end_date=request.end_date,
                 initial_cash=request.initial_cash or configuration.default_initial_cash,
             )
+            # Check against the engine now so a misconfigured vendor or a request
+            # outside its data coverage is reported to the caller, not as a failed run.
+            self._vendors.backtest_engine(run.vendor).validate(self._spec(run))
             return await uow.backtests.add(run)
 
     async def execute(self, run_id: BacktestRunId) -> None:
@@ -61,14 +63,7 @@ class BacktestService:
             async with self._unit_of_work() as uow:
                 run = await _require(uow, run_id)
                 engine = self._vendors.backtest_engine(run.vendor)
-                spec = BacktestSpec(
-                    name=f"{run.algorithm_key}-{run.id}",
-                    algorithm_key=run.algorithm_key,
-                    parameters=self._algorithms.parse_parameters(run.algorithm_key, run.parameters),
-                    start=run.start_date,
-                    end=run.end_date,
-                    initial_cash=run.initial_cash,
-                )
+                spec = self._spec(run)
             handle = await engine.submit(spec)
             async with self._unit_of_work() as uow:
                 (await _require(uow, run_id)).mark_running(handle)
@@ -89,6 +84,16 @@ class BacktestService:
     async def recent(self, limit: int, offset: int) -> Sequence[BacktestRun]:
         async with self._unit_of_work() as uow:
             return await uow.backtests.recent(limit, offset)
+
+    def _spec(self, run: BacktestRun) -> BacktestSpec:
+        return BacktestSpec(
+            name=f"{run.algorithm_key}-{run.id}",
+            algorithm_key=run.algorithm_key,
+            parameters=self._algorithms.parse_parameters(run.algorithm_key, run.parameters),
+            start=run.start_date,
+            end=run.end_date,
+            initial_cash=run.initial_cash,
+        )
 
     async def _await_completion(
         self, run_id: BacktestRunId, engine: BacktestEngine, handle: EngineHandle

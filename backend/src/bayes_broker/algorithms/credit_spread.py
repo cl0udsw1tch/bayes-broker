@@ -33,8 +33,10 @@ class CreditSpreadAlgorithm(Algorithm[CreditSpreadParameters], ABC):
     parameters_type = CreditSpreadParameters
 
     def universe(self) -> Universe:
+        # From 0 DTE, not min_dte: open trades age toward expiry and must stay in
+        # the chain to be marked and closed. min_dte only gates new entries.
         p = self.parameters
-        return Universe(p.underlying, p.min_dte, p.max_dte, strikes_each_side=40)
+        return Universe(p.underlying, 0, p.max_dte, strikes_each_side=40)
 
     def should_exit(self, context: AlgorithmContext, chain: OptionChain, trade: Trade) -> bool:
         pnl = trade.unrealized_pnl(chain)
@@ -49,7 +51,12 @@ class CreditSpreadAlgorithm(Algorithm[CreditSpreadParameters], ABC):
         )
 
     def _entry_expiry(self, context: AlgorithmContext, chain: OptionChain) -> date | None:
-        return chain.nearest_expiry(context.now.date(), self.parameters.target_dte)
+        today = context.now.date()
+        expiry = chain.nearest_expiry(today, self.parameters.target_dte)
+        if expiry is None:
+            return None
+        days = (expiry - today).days
+        return expiry if self.parameters.min_dte <= days <= self.parameters.max_dte else None
 
     def _short_vertical(
         self, chain: OptionChain, expiry: date, right: OptionRight
