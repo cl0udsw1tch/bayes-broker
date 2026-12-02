@@ -28,12 +28,33 @@ How the pieces connect:
 
 ```sh
 cd frontend
-cp .env.example .env      # BACKEND_URL defaults to http://localhost:8000
+cp .env.example .env      # then set DEV_USER_ID (below)
 npm install
 npm run dev
 ```
 
 The app runs at <http://localhost:3000>. The home page shows whether the backend's `GET /health` is reachable.
+
+`frontend/.env` holds two server-only values: `BACKEND_URL` (default `http://localhost:8000`) and `DEV_USER_ID`, the user the frontend acts as with the backend's `dev_header` auth plugin. Create one with `bayes-broker-register-user` in `backend/` and paste its id. Both are validated with Zod at startup (`src/lib/env.ts`).
+
+### Pages
+
+| Route | What it shows |
+| --- | --- |
+| `/algorithms` | Every algorithm in the backend's registry, by name. |
+| `/algorithms/[key]` | One algorithm. A Bayesian one gets the analysis workbench: its chart over a contract's history (mock or real data), the decision at the current tick (premium, MAP forecast, forecast σ, buy/sell/hold, state estimates, fingerprint), its configuration, and its equations. Drag across the chart to set the prior window; click a bar to make it the current tick. Others show their default configuration. |
+| `/history` | One price chart per tracked ticker, each with its own data source and range. Track and untrack tickers here. |
+| `/ui` | The component library. |
+
+Every chart takes range presets, zoom (shrink/expand around the centre), pan, and exact start/end dates, all kept inside the data's coverage.
+
+### Data flow
+
+- **Server Components** read the backend directly with `backendFetch` (`src/lib/backend.ts`).
+- **Client Components** read through `/api/*` (`src/app/api/[...path]/route.ts`), a Route Handler proxy that adds the server-side credentials, so neither the backend URL nor the user id reaches the browser. Route Handlers are used rather than Server Actions because actions run one at a time per client, and charts load in parallel.
+- **Mutations** (tracking a ticker) are Server Actions that call `refresh()`.
+- **Everything is validated with Zod.** Every response is parsed against its schema in `src/lib/api/schemas.ts` (types are inferred from these, not written by hand), and forms validate before anything is sent.
+- **Algorithm configuration forms are generated.** `src/lib/parameters.ts` turns the JSON Schema the backend publishes for an algorithm's parameters into both the form and its Zod validator, so a new algorithm or parameter needs no frontend change. A handful of conventional paths (`instrument.contract`, `data.source`, `forecast.horizon_steps`, `schedule.weekdays`) get richer controls in the workbench. Rules the schema can't express (such as `horizon_steps` between 1 and 3) are checked by the backend, whose message is shown under the chart.
 
 ### Scripts
 
@@ -49,12 +70,24 @@ The app runs at <http://localhost:3000>. The home page shows whether the backend
 ```
 frontend/src/
 ├── app/                    # Routes (App Router)
+│   ├── algorithms/         # /algorithms and /algorithms/[key]
+│   ├── history/            # /history, plus its Server Actions
+│   ├── api/[...path]/      # Proxy to the backend for client-side reads
 │   └── ui/                 # Component showcase at /ui
 ├── components/
-│   ├── layout/             # App shell (header, nav)
+│   ├── algorithms/         # Analysis workbench, chart, readout, generated parameter form
+│   ├── charts/             # Chart.js theme, range controls, price chart
+│   ├── history/            # Ticker chart card, track form
+│   ├── layout/             # App shell (header, nav, page header)
+│   ├── math/               # KaTeX rendering (server-side)
 │   └── ui/                 # Shared UI component library
 └── lib/
+    ├── api/                # Zod schemas and the typed browser-side client
+    ├── hooks/              # useQuery (abortable fetches), useDebouncedValue, useToday
     ├── backend.ts          # Server-only client for the Python backend API
+    ├── env.ts              # Validated server environment
+    ├── parameters.ts       # JSON Schema → form fields and Zod validator
+    ├── dates.ts            # UTC ISO-date helpers and range clamping
     └── cn.ts               # className merge helper
 ```
 
@@ -62,17 +95,19 @@ frontend/src/
 
 Dark-only, minimal. All colors are semantic tokens defined in `src/app/globals.css` (`bg`, `surface`, `border`, `fg`, `accent`, `positive`, `negative`, …). The default Tailwind palette is disabled, so `bg-surface` and `text-fg-muted` work but `bg-zinc-900` does not — retheme by editing the tokens, not components.
 
-Components in `src/components/ui/` are dependency-light and server-component friendly; only `Dialog` is a client component, built on the native `<dialog>` element. Variants use `class-variance-authority`. Each component is imported from its own file:
+Components in `src/components/ui/` are dependency-light and server-component friendly; `Dialog` (built on the native `<dialog>` element), `SegmentedControl` and `Switch` are client components. Variants use `class-variance-authority`. Each component is imported from its own file:
 
 ```tsx
 import { Button } from "@/components/ui/button";
 ```
 
-Available: `Badge`, `Button`, `Card`, `Dialog`, `Field`, `Input`, `Kbd`, `Label`, `Select`, `Separator`, `Skeleton`, `Spinner`, `Stat`, `Table`, `Textarea`. See them all at `/ui`.
+Available: `Badge`, `Button`, `Card`, `Dialog`, `Field`, `Input`, `Kbd`, `Label`, `SegmentedControl`, `Select`, `Separator`, `Skeleton`, `Spinner`, `Stat`, `Switch`, `Table`, `Textarea`. See most of them at `/ui`.
+
+Charts use Chart.js. Its canvas can't read CSS variables, so `src/components/charts/theme.ts` resolves the same tokens to RGB in the browser; charts never hard-code colors.
 
 ### Notes
 
-- **Cache Components is on** (`next.config.ts`). Uncached data reads, such as backend API calls, must sit inside a `<Suspense>` boundary or be cached with `"use cache"`; see `src/app/page.tsx` for the pattern.
+- **Cache Components is on** (`next.config.ts`). Uncached data reads, such as backend API calls, must sit inside a `<Suspense>` boundary or be cached with `"use cache"`; see `src/app/page.tsx` for the pattern. The same goes for `usePathname()` on routes with dynamic params, which is why `NavLink` wraps its highlight in `<Suspense>`.
 - Next.js 16 differs from older versions; `frontend/AGENTS.md` points coding agents at the version-matched docs in `node_modules/next/dist/docs/`.
 
 ## Local Postgres
