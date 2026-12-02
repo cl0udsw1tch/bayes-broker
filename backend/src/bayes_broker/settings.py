@@ -7,6 +7,7 @@ database instead; see ``configuration``.
 from pydantic import PostgresDsn
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from bayes_broker.vendors.aws.settings import AwsSettings
 from bayes_broker.vendors.quantconnect.settings import QuantConnectSettings
 
 
@@ -15,4 +16,5 @@ class Settings(BaseSettings):
 
     database_url: PostgresDsn
     quantconnect: QuantConnectSettings | None = None
+    aws: AwsSettings | None = None
     engine_poll_seconds: float = 10.0

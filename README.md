@@ -12,6 +12,8 @@ The backend is the only service that talks to the database. The frontend reads a
 
 Vendor research (backtesting engines, historical options data, underlying prices, paper trading) and the reasoning behind current choices: [docs/vendors.md](docs/vendors.md).
 
+**Credentials** (database URL, QuantConnect, AWS) live only in the gitignored `backend/.env` and `frontend/.env`, never in global config such as `~/.aws`. AWS CLI work goes through the account-guarded `bayes-broker-aws` wrapper; see [docs/aws.md](docs/aws.md).
+
 ## Frontend
 
 ### Prerequisites
