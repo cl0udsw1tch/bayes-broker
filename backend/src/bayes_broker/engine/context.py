@@ -57,6 +57,14 @@ class StepContext(AlgorithmContext):
 
     @override
     def close(self, trade: Trade) -> None:
+        # A close only counts if every leg can be priced now. Otherwise the trade stays
+        # open, and keeps its place against the algorithm's position limit, rather than
+        # freeing a slot for a new entry in the same step.
+        if any(self._chain.quote(leg.contract) is None for leg in trade.order.legs):
+            self._log(
+                f"{self._now:%Y-%m-%d %H:%M}: can't close trade {trade.id}, a leg has no quote"
+            )
+            return
         self._closes.setdefault(trade.id, trade)
 
     @override

@@ -1,10 +1,9 @@
 """FastAPI dependency wiring: builds services from the application container."""
 
-import uuid
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import Depends, Header, HTTPException, Request, status
+from fastapi import Depends, HTTPException, Request, status
 
 from bayes_broker.algorithm_catalog.service import AlgorithmCatalog
 from bayes_broker.backtesting.service import BacktestService
@@ -13,7 +12,7 @@ from bayes_broker.container import Container
 from bayes_broker.health.service import HealthService
 from bayes_broker.paper_trading.service import PaperTradingService
 from bayes_broker.users.errors import UserNotFoundError
-from bayes_broker.users.models import User, UserId
+from bayes_broker.users.models import User
 from bayes_broker.users.service import UserService
 
 
@@ -67,15 +66,14 @@ HealthServiceDep = Annotated[HealthService, Depends(get_health_service)]
 
 
 async def get_current_user(
-    users: UserServiceDep,
-    user_id: Annotated[uuid.UUID | None, Header(alias="X-User-Id")] = None,
+    request: Request, container: ContainerDep, users: UserServiceDep
 ) -> User:
-    # Development stand-in for authentication: trusts the caller-supplied user id.
-    # Replace this one dependency when real auth lands; no route needs to change.
+    """The calling user, identified by the configured auth plugin."""
+    user_id = await container.authenticator.authenticate(request.headers)
     if user_id is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Missing X-User-Id header")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated")
     try:
-        return await users.get(UserId(user_id))
+        return await users.get(user_id)
     except UserNotFoundError:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Unknown user") from None
 

@@ -1,15 +1,11 @@
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Protocol
 
-from .models import SINGLETON_ID, AppConfiguration
+from .models import AppConfiguration
 
 
-class ConfigurationRepository:
-    def __init__(self, session: AsyncSession) -> None:
-        self._session = session
+class ConfigurationRepository(Protocol):
+    """Storage operations for the configuration. Each database plugin implements this."""
 
     async def get(self) -> AppConfiguration:
-        configuration = await self._session.get(AppConfiguration, SINGLETON_ID)
-        if configuration is None:
-            # The initial migration seeds this row; its absence means an unmigrated database.
-            raise RuntimeError("app_configuration row is missing; run the database migrations")
-        return configuration
+        """The single configuration. Every database plugin must seed it on setup."""
+        ...

@@ -5,7 +5,7 @@ from typing import Any
 from pydantic import TypeAdapter, ValidationError
 
 from bayes_broker.algorithms import ALGORITHMS, Algorithm, AlgorithmParameters
-from bayes_broker.db.types import JsonObject, JsonValue
+from bayes_broker.json_types import JsonObject, JsonValue
 
 from .errors import InvalidParametersError, UnknownAlgorithmError
 

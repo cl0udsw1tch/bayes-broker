@@ -4,7 +4,7 @@ the API requires an existing user)."""
 import argparse
 import asyncio
 
-from bayes_broker.db.database import Database
+from bayes_broker.db.manager import create_database
 from bayes_broker.errors import AppError
 from bayes_broker.settings import Settings
 
@@ -12,7 +12,7 @@ from .service import UserService
 
 
 async def _register(email: str, display_name: str) -> None:
-    database = Database(str(Settings().database_url))
+    database = create_database(Settings().database_backend)
     try:
         user = await UserService(database.unit_of_work).register(email, display_name)
     finally:

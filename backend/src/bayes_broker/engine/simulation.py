@@ -4,13 +4,14 @@ from datetime import date, datetime
 from typing import Any, Final
 
 from bayes_broker.algorithms import ALGORITHMS, Algorithm, Universe
-from bayes_broker.algorithms.market import OptionChain, OptionContract, OptionQuote, OptionRight
+from bayes_broker.algorithms.market import OptionChain, OptionQuote
 from bayes_broker.algorithms.orders import ComboOrder, Leg, Trade
 from bayes_broker.vendors.types import BacktestResult, BacktestSpec, ChainSnapshot, EquityPoint
 
 from .context import StepContext
 from .execution import ExecutionModel, Side
-from .portfolio import CloseReason, Portfolio
+from .margin import collateral, intrinsic
+from .portfolio import CONTRACT_MULTIPLIER, CloseReason, Portfolio
 from .statistics import compute_statistics
 
 _LOG_LIMIT: Final = 1_000
@@ -23,13 +24,15 @@ class BacktestSimulation:
     drives it feeds ``ChainSnapshot``s in time order through ``step``. Each step:
 
     1. restricts the chain to the algorithm's universe (keeping held contracts),
-    2. settles trades whose legs expired since the previous step,
+    2. settles any trade the algorithm failed to close before its expiry passed,
     3. runs the algorithm, which places orders on a ``StepContext``,
     4. fills its closes, then its opens, through the ``ExecutionModel``,
     5. marks open trades to market and records the day's equity.
 
     Orders fill against the same snapshot that triggered them, at the fill model's
-    price; with the default ``CrossSpread`` that is the quoted bid or ask.
+    price; with the default ``CrossSpread`` that is the quoted bid or ask. An entry
+    is skipped unless cash covers its cost plus collateral for every open trade
+    (see ``margin.collateral``), so short legs are always cash-covered.
     """
 
     def __init__(self, spec: BacktestSpec, execution: ExecutionModel) -> None:
@@ -101,8 +104,18 @@ class BacktestSimulation:
         if prices is None:
             self._log(f"{time:%Y-%m-%d %H:%M}: entry skipped, a leg has no quote")
             return
+        reserve = collateral(order)
+        if reserve is None:
+            self._log(f"{time:%Y-%m-%d %H:%M}: entry skipped, unbounded risk isn't supported")
+            return
         commission = self._execution.commission(order.legs, order.quantity)
-        self._portfolio.open(order, prices, commission, time)
+        entry_cost = sum(leg.ratio * p for leg, p in zip(order.legs, prices, strict=True))
+        if not self._portfolio.can_open(
+            entry_cost * order.quantity * CONTRACT_MULTIPLIER + commission, reserve
+        ):
+            self._log(f"{time:%Y-%m-%d %H:%M}: entry skipped, insufficient buying power")
+            return
+        self._portfolio.open(order, prices, commission, reserve, time)
 
     def _close(self, trade: Trade, chain: OptionChain, time: datetime) -> None:
         prices = self._fill_prices(trade.order.legs, chain, closing=True)
@@ -114,32 +127,41 @@ class BacktestSimulation:
         self._portfolio.close(trade, prices, commission, time, CloseReason.SIGNAL)
 
     def _settle_expired(self, chain: OptionChain, time: datetime) -> None:
-        """Close trades with a leg that expired before today.
+        """Settle trades whose expiry passed without the algorithm closing them.
 
-        Expired legs settle at intrinsic value against the last underlying price seen
-        on or before expiry (the previous snapshot); assignment is approximated as
-        cash settlement. Legs that haven't expired close at market, falling back to
-        intrinsic value when unquoted. Only legs closed at market pay commission.
+        Algorithms always close on expiry day (see ``Algorithm.on_data``), so this
+        only happens when quotes were missing then. Options are never exercised:
+        expired long legs lapse worthless, and expired short legs are assigned at
+        intrinsic value against the last underlying price seen on or before expiry,
+        because a counterparty's exercise can't be declined. The assigned shares are
+        treated as immediately closed at that price. Legs that haven't expired close
+        at market, or at intrinsic value when unquoted.
         """
         today = time.date()
         reference_chain = self._previous_chain or chain
         for trade in self._portfolio.open_trades:
             if trade.order.nearest_expiry >= today:
                 continue
+            self._log(
+                f"{time:%Y-%m-%d %H:%M}: trade {trade.id} was not closed before expiry "
+                "(no quotes); settled without exercising"
+            )
             prices: list[float] = []
             market_legs: list[Leg] = []
             for leg in trade.order.legs:
                 if leg.contract.expiry < today:
-                    prices.append(_intrinsic(leg.contract, reference_chain.underlying_price))
+                    assigned = leg.ratio < 0
+                    settled = intrinsic(leg.contract, reference_chain.underlying_price)
+                    prices.append(settled if assigned else 0.0)
                     continue
                 quote = chain.quote(leg.contract)
                 if quote is None:
-                    prices.append(_intrinsic(leg.contract, chain.underlying_price))
+                    prices.append(intrinsic(leg.contract, chain.underlying_price))
                 else:
                     prices.append(self._execution.fill.price(quote, Side.of(-leg.ratio)))
                     market_legs.append(leg)
             commission = self._execution.commission(market_legs, trade.order.quantity)
-            self._portfolio.close(trade, prices, commission, time, CloseReason.EXPIRY)
+            self._portfolio.close(trade, prices, commission, time, CloseReason.UNCLOSED_AT_EXPIRY)
 
     def _fill_prices(
         self, legs: Sequence[Leg], chain: OptionChain, *, closing: bool
@@ -189,9 +211,3 @@ def _strike_window(
     low = strikes[max(center - strikes_each_side, 0)]
     high = strikes[min(center + strikes_each_side, len(strikes) - 1)]
     return [quote for quote in quotes if low <= quote.contract.strike <= high]
-
-
-def _intrinsic(contract: OptionContract, underlying_price: float) -> float:
-    if contract.right is OptionRight.CALL:
-        return max(underlying_price - contract.strike, 0.0)
-    return max(contract.strike - underlying_price, 0.0)

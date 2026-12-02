@@ -13,10 +13,9 @@ from typing import Any, Final
 
 from .base import Algorithm, AlgorithmContext, AlgorithmParameters, Universe
 from .iron_condor import IronCondor
-from .put_credit_spread import PutCreditSpread
 
 ALGORITHMS: Final[Mapping[str, type[Algorithm[Any]]]] = MappingProxyType(
-    {algorithm.key: algorithm for algorithm in (IronCondor, PutCreditSpread)}
+    {algorithm.key: algorithm for algorithm in (IronCondor,)}
 )
 
 __all__ = ["ALGORITHMS", "Algorithm", "AlgorithmContext", "AlgorithmParameters", "Universe"]

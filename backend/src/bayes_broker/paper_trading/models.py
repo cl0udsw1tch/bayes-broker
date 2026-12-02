@@ -1,16 +1,12 @@
 import uuid
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import NewType
 
-from sqlalchemy import CheckConstraint, ForeignKey, String, Text, Uuid
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
-
-from bayes_broker.db.base import Base, TimestampMixin
-from bayes_broker.db.types import JsonObject, enum_column
+from bayes_broker.json_types import JsonObject
 from bayes_broker.users.models import UserId
-from bayes_broker.vendors.catalog import PaperTradingVendor
+from bayes_broker.vendors.interface import VendorKey
 from bayes_broker.vendors.types import EngineHandle
 
 PaperTradingSessionId = NewType("PaperTradingSessionId", uuid.UUID)
@@ -24,28 +20,23 @@ class PaperTradingStatus(StrEnum):
     FAILED = "failed"
 
 
-class PaperTradingSession(TimestampMixin, Base):
+@dataclass(eq=False, kw_only=True)
+class PaperTradingSession:
     """One algorithm deployed against a broker's paper (simulated) account."""
 
-    __tablename__ = "paper_trading_sessions"
-    __table_args__ = (CheckConstraint("initial_cash > 0", name="positive_initial_cash"),)
-
-    id: Mapped[PaperTradingSessionId] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    created_by_id: Mapped[UserId] = mapped_column(Uuid, ForeignKey("users.id"), index=True)
-    algorithm_key: Mapped[str] = mapped_column(String(64))
-    parameters: Mapped[JsonObject] = mapped_column(JSONB)
+    created_by_id: UserId
+    algorithm_key: str
+    parameters: JsonObject
     # Snapshotted at creation for the same reason as BacktestRun.vendor.
-    vendor: Mapped[PaperTradingVendor] = mapped_column(
-        enum_column(PaperTradingVendor, "paper_trading_vendor")
-    )
-    engine_handle: Mapped[str | None] = mapped_column(String(255))
-    status: Mapped[PaperTradingStatus] = mapped_column(
-        enum_column(PaperTradingStatus, "paper_trading_status"), index=True
-    )
-    initial_cash: Mapped[int]
-    error: Mapped[str | None] = mapped_column(Text)
-    started_at: Mapped[datetime | None]
-    stopped_at: Mapped[datetime | None]
+    vendor: VendorKey
+    initial_cash: int
+    status: PaperTradingStatus = PaperTradingStatus.PENDING
+    engine_handle: str | None = None
+    error: str | None = None
+    started_at: datetime | None = None
+    stopped_at: datetime | None = None
+    id: PaperTradingSessionId = field(default_factory=lambda: PaperTradingSessionId(uuid.uuid4()))
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def mark_running(self, handle: EngineHandle) -> None:
         self.engine_handle = handle

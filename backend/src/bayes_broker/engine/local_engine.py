@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Final, override
 
 from bayes_broker.vendors.errors import CoverageError, VendorRequestError
-from bayes_broker.vendors.ports import BacktestEngine, MarketData
+from bayes_broker.vendors.interface import BacktestEngine, MarketData
 from bayes_broker.vendors.types import (
     BacktestProgress,
     BacktestResult,

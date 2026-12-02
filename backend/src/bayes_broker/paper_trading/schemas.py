@@ -3,7 +3,6 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, PositiveInt
 
 from bayes_broker.users.models import UserId
-from bayes_broker.vendors.catalog import PaperTradingVendor
 
 from .models import PaperTradingSessionId, PaperTradingStatus
 
@@ -23,7 +22,7 @@ class PaperTradingSessionRead(BaseModel):
     created_by_id: UserId
     algorithm_key: str
     parameters: dict[str, JsonValue]
-    vendor: PaperTradingVendor
+    vendor: str
     status: PaperTradingStatus
     initial_cash: int
     error: str | None

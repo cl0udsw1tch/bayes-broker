@@ -10,6 +10,10 @@ class VendorRequestError(VendorError):
     """The vendor rejected a request or returned something unusable."""
 
 
+class UnknownVendorError(VendorError):
+    """No installed vendor plugin has this key, or it doesn't offer the capability."""
+
+
 class CoverageError(VendorError):
     """The request falls outside what the vendor's data covers."""
 

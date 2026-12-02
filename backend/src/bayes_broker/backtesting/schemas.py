@@ -4,7 +4,6 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, PositiveInt, model_validator
 
 from bayes_broker.users.models import UserId
-from bayes_broker.vendors.catalog import BacktestVendor
 
 from .models import BacktestRunId, BacktestStatus, EquityPointJson, FillJson
 
@@ -32,7 +31,7 @@ class BacktestRunRead(BaseModel):
     created_by_id: UserId
     algorithm_key: str
     parameters: dict[str, JsonValue]
-    vendor: BacktestVendor
+    vendor: str
     status: BacktestStatus
     progress: float
     start_date: date
@@ -59,5 +58,8 @@ class BacktestResultRead(BaseModel):
     fills: list[FillJson]
 
 
-class BacktestRunDetail(BacktestRunRead):
+class BacktestRunDetailRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    run: BacktestRunRead
     result: BacktestResultRead | None

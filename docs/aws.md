@@ -47,6 +47,7 @@ The project stores historical market data (Parquet) in S3 in **its own AWS accou
    AWS__ACCESS_KEY_ID="<access key id>"
    AWS__SECRET_ACCESS_KEY="<secret access key>"
    AWS__REGION="us-east-1"
+   # AWS__BUCKET="bayes-broker-market-data"   (the default)
    ```
 
 4. **Verify:** `.venv/bin/bayes-broker-aws sts get-caller-identity` should print the project account.

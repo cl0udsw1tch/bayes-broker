@@ -1,16 +1,15 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, PositiveInt
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt
 
 from bayes_broker.users.models import UserId
-from bayes_broker.vendors.catalog import BacktestVendor, PaperTradingVendor
 
 
 class ConfigurationRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    backtest_vendor: BacktestVendor
-    paper_trading_vendor: PaperTradingVendor | None
+    backtest_vendor: str
+    paper_trading_vendor: str | None
     default_initial_cash: int
     updated_at: datetime
     updated_by_id: UserId | None
@@ -21,15 +20,15 @@ class ConfigurationWrite(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    backtest_vendor: BacktestVendor
-    paper_trading_vendor: PaperTradingVendor | None
+    backtest_vendor: str = Field(min_length=1)  # A vendor plugin key.
+    paper_trading_vendor: str | None = Field(min_length=1)
     default_initial_cash: PositiveInt
 
 
 class VendorRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: str
+    key: str
     name: str
     implemented: bool
 

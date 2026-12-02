@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from bayes_broker.db.unit_of_work import UnitOfWorkFactory
+from bayes_broker.db.interface import UnitOfWorkFactory
 
 
 @dataclass(frozen=True, slots=True)

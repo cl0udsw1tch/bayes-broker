@@ -3,9 +3,9 @@ from collections.abc import Sequence
 from dataclasses import asdict
 
 from bayes_broker.algorithm_catalog.service import AlgorithmCatalog
-from bayes_broker.db.unit_of_work import UnitOfWork, UnitOfWorkFactory
+from bayes_broker.db.interface import UnitOfWork, UnitOfWorkFactory
 from bayes_broker.users.models import UserId
-from bayes_broker.vendors.catalog import VendorCatalog
+from bayes_broker.vendors.manager import VendorManager
 from bayes_broker.vendors.types import PaperTradingSpec
 
 from .errors import (
@@ -23,7 +23,7 @@ class PaperTradingService:
     def __init__(
         self,
         unit_of_work: UnitOfWorkFactory,
-        vendors: VendorCatalog,
+        vendors: VendorManager,
         algorithms: AlgorithmCatalog,
     ) -> None:
         self._unit_of_work = unit_of_work

@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import Final, Self, override
 
 from bayes_broker.vendors.errors import VendorRequestError
-from bayes_broker.vendors.ports import BacktestEngine
+from bayes_broker.vendors.interface import BacktestEngine
 from bayes_broker.vendors.types import (
     BacktestProgress,
     BacktestResult,

@@ -82,12 +82,27 @@ class OptionChain:
         best = min(candidates, key=lambda pair: abs(abs(pair[1]) - target), default=None)
         return None if best is None else best[0]
 
-    def offset_strike(self, quote: OptionQuote, points: float) -> OptionQuote | None:
-        """Quote on the same expiry and right whose strike is nearest ``points`` away."""
-        target = quote.contract.strike + points
-        others = [
-            q
-            for q in self.side(quote.contract.expiry, quote.contract.right)
-            if q.contract != quote.contract
-        ]
-        return min(others, key=lambda q: abs(q.contract.strike - target), default=None)
+    def further_out_of_the_money(self, quote: OptionQuote, distance: float) -> OptionQuote | None:
+        """Quote on the same expiry and right, strictly further out of the money than
+        ``quote``, whose strike is nearest ``distance`` points beyond it (a spread's wing).
+
+        Restricting to the out-of-the-money side matters when strikes are sparse: the
+        strike nearest the target can otherwise land on the wrong side, inverting the
+        spread.
+        """
+        strike = quote.contract.strike
+        if quote.contract.right is OptionRight.CALL:
+            target = strike + distance
+            beyond = [
+                q
+                for q in self.side(quote.contract.expiry, OptionRight.CALL)
+                if q.contract.strike > strike
+            ]
+        else:
+            target = strike - distance
+            beyond = [
+                q
+                for q in self.side(quote.contract.expiry, OptionRight.PUT)
+                if q.contract.strike < strike
+            ]
+        return min(beyond, key=lambda q: abs(q.contract.strike - target), default=None)

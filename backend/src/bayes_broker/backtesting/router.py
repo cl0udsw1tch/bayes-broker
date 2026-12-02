@@ -5,7 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, Query, status
 from bayes_broker.api.deps import BacktestServiceDep, CurrentUser
 
 from .models import BacktestRunId
-from .schemas import BacktestCreate, BacktestRunDetail, BacktestRunRead
+from .schemas import BacktestCreate, BacktestRunDetailRead, BacktestRunRead
 
 router = APIRouter(prefix="/backtests", tags=["backtesting"])
 
@@ -35,5 +35,5 @@ async def list_backtests(
 @router.get("/{run_id}")
 async def read_backtest(
     run_id: BacktestRunId, _: CurrentUser, backtests: BacktestServiceDep
-) -> BacktestRunDetail:
-    return BacktestRunDetail.model_validate(await backtests.get(run_id))
+) -> BacktestRunDetailRead:
+    return BacktestRunDetailRead.model_validate(await backtests.get(run_id))

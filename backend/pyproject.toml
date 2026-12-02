@@ -18,7 +18,7 @@ dependencies = [
 
 [project.scripts]
 bayes-broker-register-user = "bayes_broker.users.cli:main"
-bayes-broker-aws = "bayes_broker.vendors.aws.cli:main"
+bayes-broker-aws = "bayes_broker.storage.s3.cli:main"
 
 [dependency-groups]
 dev = ["mypy>=2.4", "ruff>=0.17"]
@@ -40,7 +40,7 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "ANN", "PL", "PERF", "TID
 ignore = ["PLR0911", "PLR0913", "PLR2004"]
 
 [tool.ruff.lint.per-file-ignores]
-"migrations/versions/*" = ["E501"]
+"src/bayes_broker/db/postgres/migrations/versions/*" = ["E501"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "parents"
@@ -57,6 +57,8 @@ mypy_path = "src"
 packages = ["bayes_broker"]
 plugins = ["pydantic.mypy"]
 warn_unreachable = true
+# Alembic revision files aren't importable modules (their names start with digits).
+exclude = ["db/postgres/migrations/"]
 
 [tool.pydantic-mypy]
 init_forbid_extra = true
@@ -73,7 +75,7 @@ module = "bayes_broker.vendors.quantconnect.runtime.*"
 disallow_subclassing_any = false
 
 [tool.alembic]
-script_location = "%(here)s/migrations"
+script_location = "%(here)s/src/bayes_broker/db/postgres/migrations"
 file_template = "%%(year)d%%(month).2d%%(day).2d_%%(rev)s_%%(slug)s"
 prepend_sys_path = ["."]
 

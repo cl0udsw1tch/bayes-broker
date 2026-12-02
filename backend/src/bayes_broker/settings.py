@@ -1,22 +1,20 @@
-"""Environment-level settings: secrets and infrastructure.
+"""Core settings: which plugin backs each component, plus app-wide knobs.
 
-User-facing choices (which vendor to use, default cash, ...) live in the
-database instead; see ``configuration``.
+Plugins read their own settings (e.g. ``DATABASE_URL`` for postgres, ``AWS__*`` for
+s3, ``QUANTCONNECT__*`` for QuantConnect), so adding a plugin never touches this
+file. User-facing choices (vendors, default cash) live in the database instead;
+see ``configuration``.
 """
 
-from pydantic import PostgresDsn
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from bayes_broker.vendors.aws.settings import AwsSettings
-from bayes_broker.vendors.quantconnect.settings import QuantConnectSettings
+from bayes_broker.environment import ENV_FILE
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_nested_delimiter="__", extra="ignore")
+    model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
 
-    database_url: PostgresDsn
-    quantconnect: QuantConnectSettings | None = None
-    aws: AwsSettings | None = None
-    # Root for market-data Parquet: an s3:// URI (needs aws) or a local directory.
-    market_data_uri: str = "s3://bayes-broker-market-data"
+    database_backend: str = "postgres"
+    storage_backend: str = "s3"
+    auth_backend: str = "dev_header"
     engine_poll_seconds: float = 10.0

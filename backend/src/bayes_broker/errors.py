@@ -15,3 +15,8 @@ class ConflictError(AppError):
 
 class InvalidRequestError(AppError):
     pass
+
+
+class ConfigurationError(Exception):
+    """A component or plugin is misconfigured (missing settings, unknown plugin key).
+    Raised at startup or when a plugin is first built; not a client error."""

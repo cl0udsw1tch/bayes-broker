@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from bayes_broker.errors import ConflictError, InvalidRequestError, NotFoundError
 from bayes_broker.vendors.errors import (
     CoverageError,
+    UnknownVendorError,
     VendorConfigurationError,
     VendorNotImplementedError,
     VendorRequestError,
@@ -18,6 +19,7 @@ _STATUS_BY_ERROR: dict[type[Exception], int] = {
     ConflictError: status.HTTP_409_CONFLICT,
     InvalidRequestError: status.HTTP_422_UNPROCESSABLE_CONTENT,
     CoverageError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    UnknownVendorError: status.HTTP_422_UNPROCESSABLE_CONTENT,
     VendorConfigurationError: status.HTTP_503_SERVICE_UNAVAILABLE,
     VendorNotImplementedError: status.HTTP_501_NOT_IMPLEMENTED,
     VendorRequestError: status.HTTP_502_BAD_GATEWAY,

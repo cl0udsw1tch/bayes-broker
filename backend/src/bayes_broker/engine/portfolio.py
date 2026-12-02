@@ -14,8 +14,8 @@ CONTRACT_MULTIPLIER: Final = 100  # Shares per US equity option contract.
 
 
 class CloseReason(StrEnum):
-    SIGNAL = "signal"
-    EXPIRY = "expiry"
+    SIGNAL = "signal"  # The algorithm closed it, including its forced close on expiry day.
+    UNCLOSED_AT_EXPIRY = "unclosed_at_expiry"  # It couldn't be traded out (no quotes).
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +44,7 @@ class Portfolio:
         self._cash = cash
         self._open: dict[str, Trade] = {}
         self._entry_commission: dict[str, float] = {}
+        self._collateral: dict[str, float] = {}
         self._marks: dict[str, float] = {}
         self._closed: list[ClosedTrade] = []
         self._fills: list[Fill] = []
@@ -71,6 +72,10 @@ class Portfolio:
         return self._orders
 
     @property
+    def committed_collateral(self) -> float:
+        return sum(self._collateral.values())
+
+    @property
     def equity(self) -> float:
         open_value = sum(
             self._marks[trade.id] * trade.order.quantity * CONTRACT_MULTIPLIER
@@ -79,7 +84,12 @@ class Portfolio:
         return self._cash + open_value
 
     def open(
-        self, order: ComboOrder, leg_prices: Sequence[float], commission: float, time: datetime
+        self,
+        order: ComboOrder,
+        leg_prices: Sequence[float],
+        commission: float,
+        collateral: float,
+        time: datetime,
     ) -> Trade:
         self._next_id += 1
         entry_price = _net_price(order.legs, leg_prices)
@@ -88,6 +98,7 @@ class Portfolio:
         self._record_fills(order.legs, leg_prices, order.quantity, time, closing=False)
         self._open[trade.id] = trade
         self._entry_commission[trade.id] = commission
+        self._collateral[trade.id] = collateral
         self._marks[trade.id] = entry_price
         self._orders += 1
         return trade
@@ -112,9 +123,14 @@ class Portfolio:
         )
         del self._open[trade.id]
         del self._marks[trade.id]
+        del self._collateral[trade.id]
         self._closed.append(closed)
         self._orders += 1
         return closed
+
+    def can_open(self, entry_cost: float, collateral: float) -> bool:
+        """Whether cash covers the entry cost plus every open trade's collateral."""
+        return self._cash - entry_cost - self.committed_collateral - collateral >= 0
 
     def mark(self, chain: OptionChain) -> None:
         """Revalue open trades at mid. A trade with a missing quote keeps its last value."""

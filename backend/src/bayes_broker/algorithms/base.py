@@ -1,8 +1,8 @@
 """The algorithm interface every strategy implements, and the context engines provide.
 
-Algorithms depend only on ``AlgorithmContext`` — never on a vendor SDK — so the
-same class runs inside QuantConnect's LEAN, a future in-house engine, or a paper
-trading runtime. Portable: stdlib only, Python 3.11 (no PEP 695 syntax).
+Algorithms depend only on ``AlgorithmContext``, never on a vendor SDK, so the same
+class runs inside QuantConnect's LEAN, the local engine, or a paper trading runtime.
+Portable: stdlib only, Python 3.11 (no PEP 695 syntax).
 """
 
 from __future__ import annotations
@@ -83,8 +83,12 @@ class Algorithm(ABC, Generic[ParametersT]):
         chain = context.option_chain(self.parameters.underlying)
         if chain is None:
             return
+        today = context.now.date()
         for trade in context.open_trades():
-            if self.should_exit(context, chain, trade):
+            # Positions are never held through expiry, so nothing is ever exercised
+            # or assigned: whatever the strategy's own rules say, a trade is closed
+            # at market on (or, after a data gap, after) its nearest expiry date.
+            if trade.order.nearest_expiry <= today or self.should_exit(context, chain, trade):
                 context.close(trade)
         if len(context.open_trades()) >= self.parameters.max_open_trades:
             return

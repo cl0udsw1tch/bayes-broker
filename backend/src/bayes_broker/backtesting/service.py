@@ -6,14 +6,20 @@ from dataclasses import asdict
 from datetime import timedelta
 
 from bayes_broker.algorithm_catalog.service import AlgorithmCatalog
-from bayes_broker.db.unit_of_work import UnitOfWork, UnitOfWorkFactory
+from bayes_broker.db.interface import UnitOfWork, UnitOfWorkFactory
 from bayes_broker.users.models import UserId
-from bayes_broker.vendors.catalog import VendorCatalog
-from bayes_broker.vendors.ports import BacktestEngine
+from bayes_broker.vendors.interface import BacktestEngine
+from bayes_broker.vendors.manager import VendorManager
 from bayes_broker.vendors.types import BacktestSpec, EngineHandle, EngineStatus
 
 from .errors import BacktestRunNotFoundError
-from .models import BacktestRun, BacktestRunId, BacktestRunResult, BacktestStatus
+from .models import (
+    BacktestRun,
+    BacktestRunDetail,
+    BacktestRunId,
+    BacktestRunResult,
+    BacktestStatus,
+)
 from .schemas import BacktestCreate
 
 logger = logging.getLogger(__name__)
@@ -23,7 +29,7 @@ class BacktestService:
     def __init__(
         self,
         unit_of_work: UnitOfWorkFactory,
-        vendors: VendorCatalog,
+        vendors: VendorManager,
         algorithms: AlgorithmCatalog,
         poll_interval: timedelta,
     ) -> None:
@@ -74,12 +80,12 @@ class BacktestService:
             async with self._unit_of_work() as uow:
                 (await _require(uow, run_id)).mark_failed(str(error))
 
-    async def get(self, run_id: BacktestRunId) -> BacktestRun:
+    async def get(self, run_id: BacktestRunId) -> BacktestRunDetail:
         async with self._unit_of_work() as uow:
-            run = await uow.backtests.get_with_result(run_id)
-        if run is None:
+            detail = await uow.backtests.get_detail(run_id)
+        if detail is None:
             raise BacktestRunNotFoundError(f"No backtest run with id {run_id}")
-        return run
+        return detail
 
     async def recent(self, limit: int, offset: int) -> Sequence[BacktestRun]:
         async with self._unit_of_work() as uow:

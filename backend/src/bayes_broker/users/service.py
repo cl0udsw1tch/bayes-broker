@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-from bayes_broker.db.unit_of_work import UnitOfWorkFactory
+from bayes_broker.db.interface import UnitOfWorkFactory
 
 from .errors import UserNotFoundError
 from .models import User, UserId

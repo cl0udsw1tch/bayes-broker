@@ -1,18 +1,12 @@
-from __future__ import annotations
-
 import uuid
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import NewType, Self, TypedDict
 
-from sqlalchemy import CheckConstraint, Float, ForeignKey, String, Text, Uuid
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-
-from bayes_broker.db.base import Base, TimestampMixin
-from bayes_broker.db.types import JsonObject, enum_column
+from bayes_broker.json_types import JsonObject
 from bayes_broker.users.models import UserId
-from bayes_broker.vendors.catalog import BacktestVendor
+from bayes_broker.vendors.interface import VendorKey
 from bayes_broker.vendors.types import BacktestResult, EngineHandle
 
 BacktestRunId = NewType("BacktestRunId", uuid.UUID)
@@ -37,34 +31,25 @@ class FillJson(TypedDict):
     price: float
 
 
-class BacktestRun(TimestampMixin, Base):
-    __tablename__ = "backtest_runs"
-    __table_args__ = (
-        CheckConstraint("end_date > start_date", name="date_range"),
-        CheckConstraint("initial_cash > 0", name="positive_initial_cash"),
-        CheckConstraint("progress >= 0 AND progress <= 1", name="progress_fraction"),
-    )
-
-    id: Mapped[BacktestRunId] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    created_by_id: Mapped[UserId] = mapped_column(Uuid, ForeignKey("users.id"), index=True)
-    algorithm_key: Mapped[str] = mapped_column(String(64))
-    parameters: Mapped[JsonObject] = mapped_column(JSONB)
+@dataclass(eq=False, kw_only=True)
+class BacktestRun:
+    created_by_id: UserId
+    algorithm_key: str
+    parameters: JsonObject
     # Snapshotted from the configuration at submission: the run must keep talking
     # to the engine that holds its handle even if the configured vendor changes.
-    vendor: Mapped[BacktestVendor] = mapped_column(enum_column(BacktestVendor, "backtest_vendor"))
-    engine_handle: Mapped[str | None] = mapped_column(String(255))
-    status: Mapped[BacktestStatus] = mapped_column(
-        enum_column(BacktestStatus, "backtest_status"), index=True
-    )
-    progress: Mapped[float] = mapped_column(Float, default=0.0)
-    start_date: Mapped[date]
-    end_date: Mapped[date]
-    initial_cash: Mapped[int]
-    error: Mapped[str | None] = mapped_column(Text)
-    started_at: Mapped[datetime | None]
-    finished_at: Mapped[datetime | None]
-
-    result: Mapped[BacktestRunResult | None] = relationship(lazy="raise", viewonly=True)
+    vendor: VendorKey
+    start_date: date
+    end_date: date
+    initial_cash: int
+    status: BacktestStatus = BacktestStatus.QUEUED
+    progress: float = 0.0
+    engine_handle: str | None = None
+    error: str | None = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    id: BacktestRunId = field(default_factory=lambda: BacktestRunId(uuid.uuid4()))
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def mark_running(self, handle: EngineHandle) -> None:
         self.engine_handle = handle
@@ -85,28 +70,22 @@ class BacktestRun(TimestampMixin, Base):
         self.finished_at = datetime.now(UTC)
 
 
-class BacktestRunResult(Base):
-    """Engine output for a completed run.
+@dataclass(eq=False, kw_only=True)
+class BacktestRunResult:
+    """Engine output for a completed run. Headline statistics are separate fields so
+    database plugins can store them as sortable columns."""
 
-    Headline statistics are columns so runs can be sorted and compared in SQL;
-    the curve and fills are immutable documents always read whole, so JSONB.
-    """
-
-    __tablename__ = "backtest_results"
-
-    run_id: Mapped[BacktestRunId] = mapped_column(
-        Uuid, ForeignKey("backtest_runs.id", ondelete="CASCADE"), primary_key=True
-    )
-    total_return: Mapped[float | None]
-    cagr: Mapped[float | None]
-    sharpe_ratio: Mapped[float | None]
-    sortino_ratio: Mapped[float | None]
-    max_drawdown: Mapped[float | None]
-    win_rate: Mapped[float | None]
-    total_orders: Mapped[int | None]
-    extra_statistics: Mapped[dict[str, str]] = mapped_column(JSONB)
-    equity_curve: Mapped[list[EquityPointJson]] = mapped_column(JSONB)
-    fills: Mapped[list[FillJson]] = mapped_column(JSONB)
+    run_id: BacktestRunId
+    total_return: float | None
+    cagr: float | None
+    sharpe_ratio: float | None
+    sortino_ratio: float | None
+    max_drawdown: float | None
+    win_rate: float | None
+    total_orders: int | None
+    extra_statistics: dict[str, str]
+    equity_curve: list[EquityPointJson]
+    fills: list[FillJson]
 
     @classmethod
     def from_result(cls, run_id: BacktestRunId, result: BacktestResult) -> Self:
@@ -135,3 +114,9 @@ class BacktestRunResult(Base):
                 for fill in result.fills
             ],
         )
+
+
+@dataclass(frozen=True, slots=True)
+class BacktestRunDetail:
+    run: BacktestRun
+    result: BacktestRunResult | None
