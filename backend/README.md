@@ -78,7 +78,9 @@ src/bayes_broker/
 │
 ├── inference/              Gaussian state-space inference: Kalman / extended Kalman filtering
 ├── engine/                 Local backtest engine (BacktestSimulation, LocalBacktestEngine)
-├── algorithms/             Trading algorithms (iron condor; Kalman filter) + config fingerprint
+├── algorithms/             Trading algorithms + config fingerprint
+│   ├── iron_condor.py      Rules-based options combo
+│   └── kalman/             Kalman filters: shared settings, model and base; windowed and running variants
 │
 ├── users/  configuration/  backtesting/  paper_trading/  health/  watchlist/   ── Feature modules
 ├── market/                 Historical series for charts: bars, contracts, contract history
@@ -151,7 +153,12 @@ These are enforced in the shared algorithm template (`algorithms/base.py`) and t
 - **Nothing is held through expiry, and nothing is ever exercised.** Every trade is closed at market on its expiry day, whatever the strategy's own rules say. If it can't be closed because quotes are missing, it's settled without exercising: long legs lapse worthless, and short legs are assigned at intrinsic value (a counterparty's exercise can't be refused). This is logged.
 - **Fills cross the spread by default** (buy at the ask, sell at the bid), plus a per-contract commission.
 
-`algorithms/` holds two test algorithms. The **iron condor** is a rules-based options combo. The **Kalman filter** is a Bayesian model of one contract's premium: joint with the underlying and IV when the data has them, priced through the pricing component, and trading its forecast MAP against the current premium. New algorithms register in `algorithms/__init__.py` (`ALGORITHMS`), and the API picks them up automatically, including a JSON schema for their parameters.
+`algorithms/` holds the test algorithms. The **iron condor** is a rules-based options combo. The **Kalman filters** (`algorithms/kalman/`) are Bayesian models of one contract's premium: joint with the underlying and IV when the data has them, priced through the pricing component, and trading their forecast MAP against the current premium. They share their configuration, state-space model and plumbing, and differ in how the posterior reaches each tick:
+
+- **Kalman filter** (`kalman_filter`, `windowed.py`) refits the prior on the window before each tick, so each decision rests on a fresh prior and a single step of filtering.
+- **Running Kalman filter** (`running_kalman_filter`, `running.py`) fits the prior once and carries the posterior from bar to bar, optionally refitting Q and R on a trailing window every N bars without resetting the state. Analysis and trading feed bars through the same stepper, so the signals the analysis shows are the ones a backtest trades.
+
+New algorithms register in `algorithms/__init__.py` (`ALGORITHMS`), and the API picks them up automatically, including a JSON schema for their parameters.
 
 **Configured algorithms.** An algorithm plus its entire configuration is a fixed algorithm, identified by a **fingerprint**: a SHA-256 over the algorithm's key and version and the canonical JSON of the configuration (`algorithms/fingerprint.py`). Change any setting and the fingerprint changes. A configured algorithm will become an immutable record once committed from the (planned) creation page.
 

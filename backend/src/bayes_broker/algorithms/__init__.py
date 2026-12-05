@@ -13,10 +13,10 @@ from typing import Any, Final
 
 from .base import Algorithm, AlgorithmContext, AlgorithmParameters, Universe
 from .iron_condor import IronCondor
-from .kalman_filter import KalmanFilter
+from .kalman import KalmanFilter, RunningKalmanFilter
 
 ALGORITHMS: Final[Mapping[str, type[Algorithm[Any]]]] = MappingProxyType(
-    {algorithm.key: algorithm for algorithm in (IronCondor, KalmanFilter)}
+    {algorithm.key: algorithm for algorithm in (IronCondor, KalmanFilter, RunningKalmanFilter)}
 )
 
 __all__ = ["ALGORITHMS", "Algorithm", "AlgorithmContext", "AlgorithmParameters", "Universe"]
