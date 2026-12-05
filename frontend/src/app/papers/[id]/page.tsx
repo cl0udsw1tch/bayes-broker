@@ -12,16 +12,20 @@ import { paperCategoryListSchema, paperSchema, type Paper } from "@/lib/api/sche
 import { BackendError, backendFetch } from "@/lib/backend";
 import { linkKindLabel, paperByline, readerSources } from "@/lib/papers";
 
-const SUMMARY_BASIS = {
-  paper: "Checked against the paper's text.",
-  secondary: "Written from the literature: the paper's text wasn't available to check against.",
-} as const;
+function summaryBasisNote(paper: Paper): string | null {
+  const work = paper.kind === "book" ? "book" : "paper";
+  if (paper.summary_basis === "paper") return `Checked against the ${work}'s text.`;
+  if (paper.summary_basis === "secondary") {
+    return `Written from the literature: the ${work}'s text wasn't available to check against.`;
+  }
+  return null;
+}
 
 export default function PaperPage({ params }: PageProps<"/papers/[id]">) {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-8 px-6 py-10">
       <Link href="/papers" className="self-start text-xs text-fg-subtle transition-colors hover:text-fg">
-        ← Papers
+        ← Library
       </Link>
       <Suspense fallback={<Skeleton className="h-[36rem]" />}>
         <PaperDetail params={params} />
@@ -50,6 +54,7 @@ async function PaperDetail({ params }: { params: Promise<{ id: string }> }) {
         description={paperByline(paper)}
         eyebrow={
           <div className="flex flex-wrap gap-1.5">
+            {paper.kind === "book" && <Badge>Book</Badge>}
             {category && <Badge className="normal-case">{category.name}</Badge>}
             {paper.start_here && <Badge variant="accent">Start here</Badge>}
             {paper.archived && <Badge variant="accent">Archived</Badge>}
@@ -63,7 +68,7 @@ async function PaperDetail({ params }: { params: Promise<{ id: string }> }) {
           <ul aria-label="Tags" className="flex flex-wrap gap-1.5">
             {paper.tags.map((tag) => (
               <li key={tag}>
-                <TagLink tag={tag} />
+                <TagLink tag={tag} kind={paper.kind} />
               </li>
             ))}
           </ul>
@@ -109,7 +114,7 @@ function Summary({ paper, summary }: { paper: Paper; summary: string }) {
     <Card>
       <CardHeader>
         <CardTitle>Summary</CardTitle>
-        {paper.summary_basis && <CardDescription className="text-xs">{SUMMARY_BASIS[paper.summary_basis]}</CardDescription>}
+        {summaryBasisNote(paper) && <CardDescription className="text-xs">{summaryBasisNote(paper)}</CardDescription>}
       </CardHeader>
       <CardContent className="max-w-3xl">
         <MathMarkdown>{summary}</MathMarkdown>

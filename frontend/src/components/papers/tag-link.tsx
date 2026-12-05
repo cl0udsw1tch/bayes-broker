@@ -1,11 +1,18 @@
 import Link from "next/link";
 import { cn } from "@/lib/cn";
-import { tagHref } from "@/lib/papers";
+import { tagHref, type PaperKind } from "@/lib/papers";
 
-type TagLinkProps = { tag: string; count?: number; active?: boolean; href?: string; className?: string };
+type TagLinkProps = {
+  tag: string;
+  kind?: PaperKind;
+  count?: number;
+  active?: boolean;
+  href?: string;
+  className?: string;
+};
 
 /** A tag that filters the library by it. */
-export function TagLink({ tag, count, active = false, href = tagHref(tag), className }: TagLinkProps) {
+export function TagLink({ tag, kind, count, active = false, href = tagHref(tag, kind), className }: TagLinkProps) {
   return (
     <Link
       href={href}

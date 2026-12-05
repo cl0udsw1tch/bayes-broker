@@ -7,9 +7,14 @@ from urllib.parse import urlsplit
 
 PaperId = NewType("PaperId", uuid.UUID)
 
-# Teaching copies on course pages aren't official releases: we link to them but
-# never keep a copy.
-_UNOFFICIAL_KINDS = frozenset({"course_copy"})
+# Links we show but never keep as the archived copy: teaching copies on course pages
+# aren't official releases, and a publisher's preview is only part of the work.
+_NOT_ARCHIVED_KINDS = frozenset({"course_copy", "preview"})
+
+
+class PaperKind(StrEnum):
+    PAPER = "paper"  # An article: journal, working paper or preprint.
+    BOOK = "book"
 
 
 class SummaryBasis(StrEnum):
@@ -53,7 +58,7 @@ class PaperLink:
     @property
     def archivable(self) -> bool:
         """Whether we may keep a copy: a PDF from an official source."""
-        return self.pdf_url is not None and self.kind not in _UNOFFICIAL_KINDS
+        return self.pdf_url is not None and self.kind not in _NOT_ARCHIVED_KINDS
 
 
 # Entities are plain dataclasses that know nothing about storage (see users.models).
@@ -74,12 +79,15 @@ class PaperCategory:
 
 @dataclass(eq=False, kw_only=True)
 class Paper:
-    """A paper in the team's library. Title and year identify it."""
+    """A paper or book in the team's library. Title and year identify it."""
 
     title: str
     authors: list[str]
     year: int
-    journal: str | None = None
+    kind: PaperKind = PaperKind.PAPER
+    journal: str | None = None  # Papers.
+    publisher: str | None = None  # Books.
+    edition: str | None = None  # Books, e.g. "2nd".
     covers: str | None = None  # What we read it for.
     free: bool = False  # Freely available from an official source.
     start_here: bool = False  # Read first.
@@ -106,7 +114,10 @@ class Paper:
         """Take everything from ``other`` but identity and the archived copy: the
         library being imported is the source of truth."""
         self.authors = list(other.authors)
+        self.kind = other.kind
         self.journal = other.journal
+        self.publisher = other.publisher
+        self.edition = other.edition
         self.covers = other.covers
         self.free = other.free
         self.start_here = other.start_here

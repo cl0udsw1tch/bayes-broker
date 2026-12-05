@@ -8,7 +8,7 @@ from bayes_broker.fetchers.interface import DocumentFetcher
 from bayes_broker.storage.interface import ObjectStore
 
 from .errors import PaperFetchError, PaperNotArchivedError, PaperNotFoundError
-from .models import Paper, PaperCategory, PaperId
+from .models import Paper, PaperCategory, PaperId, PaperKind
 
 ARCHIVE_PREFIX: Final = "papers"
 
@@ -36,9 +36,9 @@ class PaperService:
         self._store = store
         self._fetcher = fetcher
 
-    async def all(self, tag: str | None = None) -> Sequence[Paper]:
+    async def all(self, tag: str | None = None, kind: PaperKind | None = None) -> Sequence[Paper]:
         async with self._unit_of_work() as uow:
-            return await uow.papers.all(tag)
+            return await uow.papers.all(tag, kind)
 
     async def categories(self) -> Sequence[PaperCategory]:
         async with self._unit_of_work() as uow:

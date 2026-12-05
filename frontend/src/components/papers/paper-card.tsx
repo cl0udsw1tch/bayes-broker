@@ -44,7 +44,7 @@ export function PaperCard({ paper }: { paper: Paper }) {
           <ul className="relative z-10 mt-3 flex flex-wrap gap-1.5">
             {paper.tags.map((tag) => (
               <li key={tag}>
-                <TagLink tag={tag} />
+                <TagLink tag={tag} kind={paper.kind} />
               </li>
             ))}
           </ul>

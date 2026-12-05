@@ -4,7 +4,7 @@ from fastapi import APIRouter, Response
 
 from bayes_broker.api.deps import CurrentUser, PaperServiceDep
 
-from .models import PaperId
+from .models import PaperId, PaperKind
 from .schemas import PaperCategoryRead, PaperRead
 
 router = APIRouter(prefix="/papers", tags=["papers"])
@@ -12,9 +12,12 @@ router = APIRouter(prefix="/papers", tags=["papers"])
 
 @router.get("")
 async def list_papers(
-    _: CurrentUser, papers: PaperServiceDep, tag: str | None = None
+    _: CurrentUser,
+    papers: PaperServiceDep,
+    tag: str | None = None,
+    kind: PaperKind | None = None,
 ) -> list[PaperRead]:
-    return [PaperRead.of(paper) for paper in await papers.all(tag)]
+    return [PaperRead.of(paper) for paper in await papers.all(tag, kind)]
 
 
 # Declared before /{paper_id}, which would otherwise try to parse "categories" as an id.

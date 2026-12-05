@@ -14,6 +14,8 @@ const LINK_KINDS: Record<string, string> = {
   abstract: "Abstract",
   summary: "External summary",
   derivation: "Derivation",
+  preview: "Publisher preview",
+  companion: "Companion data",
 };
 
 export function linkKindLabel(kind: string): string {
@@ -37,9 +39,21 @@ export function formatAuthors(authors: string[]): string {
   return `${authors.slice(0, -1).join(", ")} and ${authors.at(-1)}`;
 }
 
+/** "Authors · Journal · 2014", or for a book "Authors · Publisher · 2nd ed. · 2023". */
 export function paperByline(paper: Paper): string {
-  return [formatAuthors(paper.authors), paper.journal, String(paper.year)].filter(Boolean).join(" · ");
+  const venue =
+    paper.kind === "book"
+      ? [paper.publisher, paper.edition && `${paper.edition} ed.`]
+      : [paper.journal];
+  return [formatAuthors(paper.authors), ...venue, String(paper.year)].filter(Boolean).join(" · ");
 }
+
+export type PaperKind = Paper["kind"];
+
+export const KIND_LABELS = { paper: "Papers", book: "Books" } as const satisfies Record<PaperKind, string>;
+
+/** The library tab from the URL; papers unless it names a known kind. */
+export const kindParamSchema = z.enum(["paper", "book"]).catch("paper");
 
 /** A tag from the URL: kebab-case, as the backend stores them; anything else is ignored. */
 export const tagParamSchema = z
@@ -48,8 +62,17 @@ export const tagParamSchema = z
   .optional()
   .catch(undefined);
 
-export function tagHref(tag: string): string {
-  return `/papers?tag=${encodeURIComponent(tag)}`;
+/** The library filtered to one kind and, optionally, one tag. Papers are the default tab. */
+export function libraryHref(kind: PaperKind, tag?: string): string {
+  const params = new URLSearchParams();
+  if (kind !== "paper") params.set("kind", kind);
+  if (tag) params.set("tag", tag);
+  const query = params.toString();
+  return query ? `/papers?${query}` : "/papers";
+}
+
+export function tagHref(tag: string, kind: PaperKind = "paper"): string {
+  return libraryHref(kind, tag);
 }
 
 /** Tags by how many papers carry them, then alphabetically. */

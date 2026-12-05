@@ -3,7 +3,7 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .models import Paper, PaperCategory, PaperId, PaperLink, SummaryBasis
+from .models import Paper, PaperCategory, PaperId, PaperKind, PaperLink, SummaryBasis
 
 # kebab-case, e.g. "price-impact" or "order-flow-and-price-impact".
 _SLUG = r"^[a-z0-9]+(-[a-z0-9]+)*$"
@@ -33,7 +33,10 @@ class PaperRead(BaseModel):
     title: str
     authors: list[str]
     year: int
+    kind: PaperKind
     journal: str | None
+    publisher: str | None
+    edition: str | None
     covers: str | None
     free: bool
     start_here: bool
@@ -53,7 +56,10 @@ class PaperRead(BaseModel):
             title=paper.title,
             authors=paper.authors,
             year=paper.year,
+            kind=paper.kind,
             journal=paper.journal,
+            publisher=paper.publisher,
+            edition=paper.edition,
             covers=paper.covers,
             free=paper.free,
             start_here=paper.start_here,
@@ -98,7 +104,10 @@ class PaperImport(BaseModel):
     title: str = Field(min_length=1)
     authors: list[str] = Field(min_length=1)
     year: int = Field(ge=1600, le=2200)
+    kind: PaperKind = PaperKind.PAPER
     journal: str | None = None
+    publisher: str | None = None
+    edition: str | None = None
     covers: str | None = None
     free: bool = False
     start_here: bool = False
@@ -114,7 +123,10 @@ class PaperImport(BaseModel):
             title=self.title.strip(),
             authors=[author.strip() for author in self.authors],
             year=self.year,
+            kind=self.kind,
             journal=self.journal,
+            publisher=self.publisher,
+            edition=self.edition,
             covers=self.covers,
             free=self.free,
             start_here=self.start_here,

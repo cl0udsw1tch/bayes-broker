@@ -33,7 +33,7 @@ from sqlalchemy.orm import registry
 from bayes_broker.backtesting.models import BacktestRun, BacktestRunResult, BacktestStatus
 from bayes_broker.configuration.models import SINGLETON_ID, AppConfiguration
 from bayes_broker.paper_trading.models import PaperTradingSession, PaperTradingStatus
-from bayes_broker.papers.models import Paper, PaperCategory, SummaryBasis
+from bayes_broker.papers.models import Paper, PaperCategory, PaperKind, SummaryBasis
 from bayes_broker.users.models import User
 from bayes_broker.watchlist.models import TrackedTicker
 
@@ -176,7 +176,10 @@ papers: Final = Table(
     Column("title", Text, nullable=False),
     Column("authors", ARRAY(Text), nullable=False),
     Column("year", SmallInteger, nullable=False),
+    Column("kind", enum_column(PaperKind, "paper_kind"), nullable=False, server_default="paper"),
     Column("journal", Text),
+    Column("publisher", Text),
+    Column("edition", Text),
     Column("covers", Text),
     Column("free", Boolean, nullable=False),
     Column("start_here", Boolean, nullable=False),

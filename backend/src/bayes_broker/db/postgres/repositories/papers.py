@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bayes_broker.db.postgres.tables import paper_categories, papers
 from bayes_broker.papers.errors import PaperAlreadyExistsError
-from bayes_broker.papers.models import Paper, PaperCategory, PaperId
+from bayes_broker.papers.models import Paper, PaperCategory, PaperId, PaperKind
 from bayes_broker.papers.repository import PaperRepository
 
 
@@ -16,13 +16,15 @@ class PostgresPaperRepository(PaperRepository):
         self._session = session
 
     @override
-    async def all(self, tag: str | None = None) -> Sequence[Paper]:
+    async def all(self, tag: str | None = None, kind: PaperKind | None = None) -> Sequence[Paper]:
         statement = select(Paper).order_by(
             papers.c.start_here.desc(), papers.c.year, papers.c.title
         )
         if tag is not None:
             # Array containment, served by the GIN index on tags.
             statement = statement.where(papers.c.tags.contains([tag]))
+        if kind is not None:
+            statement = statement.where(papers.c.kind == kind)
         return (await self._session.scalars(statement)).all()
 
     @override

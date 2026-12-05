@@ -26,11 +26,13 @@ their source.
 ## `library.json`
 
 - `categories`: `{key, name, description}` in display order. Keys are kebab-case.
-- `papers`:
-  - `title`, `authors`, `year`, `journal`
+- `papers` (papers and books alike):
+  - `title`, `authors`, `year`
+  - `kind`: `paper` (the default) or `book`
+  - `journal` for papers; `publisher` and `edition` (e.g. `"2nd"`) for books
   - `covers`: what we read the paper for
   - `free`, `start_here`
-  - `links`: `{kind, url, note?}` in order of preference. The kinds are `arxiv`, `author`, `working_paper`, `repository`, `publisher`, `course_copy`, `abstract`, `summary` and `derivation`.
+  - `links`: `{kind, url, note?}` in order of preference. The kinds are `arxiv`, `author`, `working_paper`, `repository`, `publisher`, `preview`, `course_copy`, `abstract`, `summary` and `derivation`. `course_copy` and `preview` links are shown but never archived: a teaching copy isn't an official release, and a preview is only part of the work.
   - `fallback`: where to look when no link has the paper
   - `category`: a category key
   - `tags`: kebab-case topics, reusing existing ones where they fit
@@ -48,8 +50,13 @@ basis: paper
 ---
 ```
 
-`basis` is `paper` when the summary was checked against the paper's text, `secondary`
-when it was written from the literature because the text wasn't available.
+`basis` is `paper` when the summary was checked against the text (of a paper or a book),
+`secondary` when it was written from the literature because the text wasn't available.
+Only official copies count as the text: author or publisher releases, arXiv, working-paper
+series, institutional repositories, and copies you've bought or borrowed.
+
+A book's summary runs 600–1000 words and has these sections: an opening paragraph, `## Scope`,
+`## Key results` and `## Where to start`.
 
 Each summary has these sections:
 - an opening paragraph: the question and the answer
