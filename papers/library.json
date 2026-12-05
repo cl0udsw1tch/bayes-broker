@@ -173,7 +173,8 @@
       "links": [
         {
           "kind": "working_paper",
-          "url": "https://www.nber.org/papers/w15205"
+          "url": "https://www.nber.org/system/files/working_papers/w15205/w15205.pdf",
+          "note": "NBER working paper w15205 (2009), the pre-publication version"
         },
         {
           "kind": "repository",
@@ -202,7 +203,8 @@
       "links": [
         {
           "kind": "working_paper",
-          "url": "https://www.nber.org/papers/w2977"
+          "url": "https://www.nber.org/system/files/working_papers/w2977/w2977.pdf",
+          "note": "NBER working paper w2977 (1989), the pre-publication version"
         },
         {
           "kind": "author",
@@ -244,6 +246,34 @@
         "signal-construction"
       ],
       "fallback": "No official free copy found; the published version is paywalled."
+    },
+    {
+      "authors": [
+        "Guido Baltussen",
+        "Zhi Da",
+        "Sten Lammers",
+        "Martin Martens"
+      ],
+      "year": 2021,
+      "title": "Hedging Demand and Market Intraday Momentum",
+      "journal": "Journal of Financial Economics",
+      "covers": "Options market makers' gamma hedging drives end-of-day momentum",
+      "free": true,
+      "start_here": false,
+      "links": [
+        {
+          "kind": "author",
+          "url": "https://www3.nd.edu/~zda/intramom.pdf",
+          "note": "Hosted by co-author Zhi Da"
+        }
+      ],
+      "category": "return-predictability",
+      "tags": [
+        "intraday-momentum",
+        "gamma-hedging",
+        "options-market-making",
+        "high-frequency"
+      ]
     },
     {
       "authors": [
