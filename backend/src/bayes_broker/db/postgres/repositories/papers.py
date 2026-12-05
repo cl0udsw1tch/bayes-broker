@@ -5,9 +5,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bayes_broker.db.postgres.tables import papers
+from bayes_broker.db.postgres.tables import paper_categories, papers
 from bayes_broker.papers.errors import PaperAlreadyExistsError
-from bayes_broker.papers.models import Paper, PaperId
+from bayes_broker.papers.models import Paper, PaperCategory, PaperId
 from bayes_broker.papers.repository import PaperRepository
 
 
@@ -16,10 +16,13 @@ class PostgresPaperRepository(PaperRepository):
         self._session = session
 
     @override
-    async def all(self) -> Sequence[Paper]:
+    async def all(self, tag: str | None = None) -> Sequence[Paper]:
         statement = select(Paper).order_by(
             papers.c.start_here.desc(), papers.c.year, papers.c.title
         )
+        if tag is not None:
+            # Array containment, served by the GIN index on tags.
+            statement = statement.where(papers.c.tags.contains([tag]))
         return (await self._session.scalars(statement)).all()
 
     @override
@@ -42,3 +45,20 @@ class PostgresPaperRepository(PaperRepository):
                 f"{paper.title!r} ({paper.year}) is already in the library"
             ) from error
         return paper
+
+    @override
+    async def categories(self) -> Sequence[PaperCategory]:
+        statement = select(PaperCategory).order_by(
+            paper_categories.c.position, paper_categories.c.name
+        )
+        return (await self._session.scalars(statement)).all()
+
+    @override
+    async def get_category(self, key: str) -> PaperCategory | None:
+        return await self._session.get(PaperCategory, key)
+
+    @override
+    async def add_category(self, category: PaperCategory) -> PaperCategory:
+        self._session.add(category)
+        await self._session.flush()
+        return category

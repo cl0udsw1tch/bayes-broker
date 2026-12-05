@@ -24,7 +24,7 @@ python3 -m venv .venv
 cp .env.example .env                       # then fill in DATABASE_URL and AWS__* (see Configuration)
 .venv/bin/alembic upgrade head             # creates tables and the configuration row
 .venv/bin/bayes-broker-register-user you@example.com "Your Name"
-.venv/bin/bayes-broker-import-papers papers.json --archive   # optional: the paper library
+.venv/bin/bayes-broker-import-papers ../papers --archive    # optional: the paper library (repo folder papers/)
 .venv/bin/uvicorn bayes_broker.main:create_app --factory --reload
 ```
 
@@ -89,7 +89,7 @@ src/bayes_broker/
 │   └── kalman/             Kalman filters: shared settings, model and base; windowed and running variants
 │
 ├── users/  configuration/  backtesting/  paper_trading/  health/  watchlist/   ── Feature modules
-├── papers/                 The paper library: metadata in Postgres, archived PDFs in the object store
+├── papers/                 The paper library (categories, tags, summaries) imported from the repo's papers/ folder; archived PDFs in the object store
 ├── market/                 Historical series for charts: bars, contracts, contract history
 ├── analysis/               Runs a Bayesian algorithm over history for the algorithm page
 ├── algorithm_catalog/      Algorithm discovery, parameter validation, fingerprints

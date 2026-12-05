@@ -9,6 +9,7 @@ Research platform for measuring the efficacy of options trading strategies throu
 | `backend/` | Python service (FastAPI, Python 3.12+) that owns the database, runs backtests and paper trading, and talks to every vendor. Built as plugins: database, storage, auth and vendors are each swappable packages. | **[backend/README.md](backend/README.md)** |
 | `frontend/` | Next.js 16 app (React 19, TypeScript, Tailwind CSS 4). Talks only to the backend's HTTP API, server-side. | [Frontend](#frontend) below |
 | `docs/` | Decisions and setup: vendor research, AWS setup. | [vendors.md](docs/vendors.md), [aws.md](docs/aws.md) |
+| `papers/` | The paper library behind the Papers tab: categories, tags and a LaTeX summary per paper, imported into the database by the backend. | [papers/README.md](papers/README.md) |
 
 How the pieces connect:
 
@@ -44,8 +45,8 @@ The app runs at <http://localhost:3000>. The home page shows whether the backend
 | `/algorithms` | Every algorithm in the backend's registry, by name. |
 | `/algorithms/[key]` | One algorithm. A Bayesian one gets the analysis workbench: its chart over a contract's history (mock or real data), the decision at the current tick (premium, MAP forecast, forecast σ, buy/sell/hold, state estimates, fingerprint), its configuration, and its equations. Drag across the chart to set the prior window; click a bar to make it the current tick. Others show their default configuration. |
 | `/history` | One price chart per tracked ticker, each with its own data source and range. Track and untrack tickers here. |
-| `/papers` | The paper library: "start here" papers first, then the rest. A paper that can be shown in the app opens the reader; one that can't opens its link. |
-| `/papers/[id]` | The reader: the paper's PDF in a frame (our archived copy, served from the object store, or a PDF the paper's links lead to), and its links. |
+| `/papers` | The paper library, grouped by category, with a tag filter. A paper with a summary or a PDF opens its page; one without opens its link. |
+| `/papers/[id]` | A paper: its summary of the key mathematical results (LaTeX), the PDF in a frame (our archived copy from the object store, or a PDF its links lead to), and its links. |
 | `/ui` | The component library. |
 
 Every chart takes range presets, zoom (shrink/expand around the centre), pan, and exact start/end dates, all kept inside the data's coverage.

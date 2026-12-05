@@ -1,4 +1,4 @@
-from bayes_broker.errors import AppError, ConflictError, NotFoundError
+from bayes_broker.errors import AppError, ConflictError, InvalidRequestError, NotFoundError
 
 
 class PaperNotFoundError(NotFoundError):
@@ -15,3 +15,7 @@ class PaperAlreadyExistsError(ConflictError):
 
 class PaperFetchError(AppError):
     """A paper's PDF couldn't be downloaded."""
+
+
+class InvalidLibraryError(InvalidRequestError):
+    """A library file or folder couldn't be read."""

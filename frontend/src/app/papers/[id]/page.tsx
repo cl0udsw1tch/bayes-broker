@@ -2,13 +2,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/page-header";
+import { MathMarkdown } from "@/components/math/markdown";
 import { PaperReader } from "@/components/papers/paper-reader";
+import { TagLink } from "@/components/papers/tag-link";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { paperSchema } from "@/lib/api/schemas";
+import { paperCategoryListSchema, paperSchema, type Paper } from "@/lib/api/schemas";
 import { BackendError, backendFetch } from "@/lib/backend";
 import { linkKindLabel, paperByline, readerSources } from "@/lib/papers";
+
+const SUMMARY_BASIS = {
+  paper: "Checked against the paper's text.",
+  secondary: "Written from the literature: the paper's text wasn't available to check against.",
+} as const;
 
 export default function PaperPage({ params }: PageProps<"/papers/[id]">) {
   return (
@@ -25,11 +32,15 @@ export default function PaperPage({ params }: PageProps<"/papers/[id]">) {
 
 async function PaperDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const paper = await backendFetch(`/papers/${encodeURIComponent(id)}`, paperSchema).catch((error: unknown) => {
-    // A malformed id is a 422 from the backend; either way there's no such paper.
-    if (error instanceof BackendError && (error.status === 404 || error.status === 422)) notFound();
-    throw error;
-  });
+  const [paper, categories] = await Promise.all([
+    backendFetch(`/papers/${encodeURIComponent(id)}`, paperSchema).catch((error: unknown) => {
+      // A malformed id is a 422 from the backend; either way there's no such paper.
+      if (error instanceof BackendError && (error.status === 404 || error.status === 422)) notFound();
+      throw error;
+    }),
+    backendFetch("/papers/categories", paperCategoryListSchema),
+  ]);
+  const category = categories.find((c) => c.key === paper.category);
   const sources = readerSources(paper);
 
   return (
@@ -38,14 +49,27 @@ async function PaperDetail({ params }: { params: Promise<{ id: string }> }) {
         title={paper.title}
         description={paperByline(paper)}
         eyebrow={
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
+            {category && <Badge className="normal-case">{category.name}</Badge>}
             {paper.start_here && <Badge variant="accent">Start here</Badge>}
             {paper.archived && <Badge variant="accent">Archived</Badge>}
             {!paper.free && <Badge variant="warning">Paywalled</Badge>}
           </div>
         }
       />
-      {paper.covers && <p className="-mt-4 text-sm text-fg-muted">For: {paper.covers}</p>}
+      <div className="-mt-4 flex flex-col gap-3">
+        {paper.covers && <p className="text-sm text-fg-muted">For: {paper.covers}</p>}
+        {paper.tags.length > 0 && (
+          <ul aria-label="Tags" className="flex flex-wrap gap-1.5">
+            {paper.tags.map((tag) => (
+              <li key={tag}>
+                <TagLink tag={tag} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {paper.summary && <Summary paper={paper} summary={paper.summary} />}
       {sources.length > 0 && <PaperReader title={paper.title} sources={sources} />}
       <Card>
         <CardHeader>
@@ -77,5 +101,19 @@ async function PaperDetail({ params }: { params: Promise<{ id: string }> }) {
         </CardContent>
       </Card>
     </>
+  );
+}
+
+function Summary({ paper, summary }: { paper: Paper; summary: string }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Summary</CardTitle>
+        {paper.summary_basis && <CardDescription className="text-xs">{SUMMARY_BASIS[paper.summary_basis]}</CardDescription>}
+      </CardHeader>
+      <CardContent className="max-w-3xl">
+        <MathMarkdown>{summary}</MathMarkdown>
+      </CardContent>
+    </Card>
   );
 }

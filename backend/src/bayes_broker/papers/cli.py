@@ -1,17 +1,17 @@
-"""Import a library of papers from a JSON file, optionally archiving their PDFs.
+"""Import a paper library, optionally archiving the papers' PDFs.
 
-Usage: ``bayes-broker-import-papers papers.json [--archive]``. The file is an object
-with a ``papers`` list (see ``schemas.LibraryImport``). Papers are matched by title
-and year, so re-importing a file revises them rather than duplicating them.
-``--archive`` copies each paper's PDF from its preferred official source into the
-object store, skipping papers that already have a copy.
+Usage: ``bayes-broker-import-papers PATH [--archive]``. PATH is a library folder
+(``library.json`` plus ``summaries/*.md``; the repo's own is ``papers/``) or a bare
+JSON file (see ``library.py``). Categories are matched by key and papers by title and
+year, so re-importing revises them rather than duplicating them; the library is the
+source of truth for everything but the archived copies. ``--archive`` copies each
+paper's PDF from its preferred official source into the object store, skipping papers
+that already have a copy.
 """
 
 import argparse
 import asyncio
 from pathlib import Path
-
-from pydantic import ValidationError
 
 from bayes_broker.db.manager import create_database
 from bayes_broker.errors import AppError
@@ -20,22 +20,32 @@ from bayes_broker.settings import Settings
 from bayes_broker.storage.manager import create_store
 
 from .errors import PaperFetchError
-from .schemas import LibraryImport
+from .library import Library, load_library
 from .service import PaperService
 
 
-async def _import(library: LibraryImport, archive: bool) -> None:
+async def _import(library: Library, archive: bool) -> None:
     settings = Settings()
     database = create_database(settings.database_backend)
+    contents = library.contents
+    categories = [c.to_category(position) for position, c in enumerate(contents.categories)]
+    papers = []
+    for entry in contents.papers:
+        summary = library.summaries.get((entry.title.strip(), entry.year))
+        papers.append(
+            entry.to_paper(summary.markdown, summary.basis) if summary else entry.to_paper()
+        )
     try:
         service = PaperService(
             database.unit_of_work,
             create_store(settings.storage_backend),
             create_fetcher(settings.fetcher_backend),
         )
-        for imported in await service.import_papers([p.to_paper() for p in library.papers]):
+        print(f"{len(categories)} categories")
+        for imported in await service.import_papers(papers, categories):
             action = "added  " if imported.created else "revised"
-            print(f"{action}  {imported.paper.year}  {imported.paper.title}")
+            summarized = "summary" if imported.paper.summary else "       "
+            print(f"{action}  {summarized}  {imported.paper.year}  {imported.paper.title}")
         if not archive:
             return
         for paper in await service.all():
@@ -54,17 +64,13 @@ async def _import(library: LibraryImport, archive: bool) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Import papers into the Bayes Broker library.")
-    parser.add_argument("file", type=Path, help="JSON file with a 'papers' list")
+    parser = argparse.ArgumentParser(description="Import a paper library into Bayes Broker.")
+    parser.add_argument("path", type=Path, help="library folder, or a JSON file")
     parser.add_argument(
         "--archive", action="store_true", help="copy each paper's official PDF into the store"
     )
     args = parser.parse_args()
     try:
-        library = LibraryImport.model_validate_json(args.file.read_bytes())
-    except (OSError, ValidationError) as error:
-        parser.exit(1, f"{error}\n")
-    try:
-        asyncio.run(_import(library, args.archive))
+        asyncio.run(_import(load_library(args.path), args.archive))
     except AppError as error:
         parser.exit(1, f"{error}\n")

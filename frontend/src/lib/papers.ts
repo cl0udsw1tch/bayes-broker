@@ -1,4 +1,5 @@
-import type { Paper } from "@/lib/api/schemas";
+import { z } from "zod";
+import type { Paper, PaperCategory } from "@/lib/api/schemas";
 
 /** Somewhere the reader can frame the paper's PDF from. */
 export type ReaderSource = { key: string; label: string; url: string };
@@ -11,7 +12,7 @@ const LINK_KINDS: Record<string, string> = {
   publisher: "Publisher",
   course_copy: "Course copy",
   abstract: "Abstract",
-  summary: "Summary",
+  summary: "External summary",
   derivation: "Derivation",
 };
 
@@ -38,4 +39,34 @@ export function formatAuthors(authors: string[]): string {
 
 export function paperByline(paper: Paper): string {
   return [formatAuthors(paper.authors), paper.journal, String(paper.year)].filter(Boolean).join(" · ");
+}
+
+/** A tag from the URL: kebab-case, as the backend stores them; anything else is ignored. */
+export const tagParamSchema = z
+  .string()
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+  .optional()
+  .catch(undefined);
+
+export function tagHref(tag: string): string {
+  return `/papers?tag=${encodeURIComponent(tag)}`;
+}
+
+/** Tags by how many papers carry them, then alphabetically. */
+export function tagCounts(papers: Paper[]): [tag: string, count: number][] {
+  const counts = new Map<string, number>();
+  for (const tag of papers.flatMap((p) => p.tags)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  return [...counts].sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
+}
+
+export type CategorySection = { key: string; name: string; description: string | null; papers: Paper[] };
+
+/** Papers grouped by category in the library's order; uncategorized papers last. Empty sections are dropped. */
+export function groupByCategory(papers: Paper[], categories: PaperCategory[]): CategorySection[] {
+  const sections: CategorySection[] = categories.map((c) => ({ ...c, papers: [] }));
+  const other: CategorySection = { key: "other", name: "Other", description: null, papers: [] };
+  for (const paper of papers) {
+    (sections.find((s) => s.key === paper.category) ?? other).papers.push(paper);
+  }
+  return [...sections, other].filter((s) => s.papers.length > 0);
 }

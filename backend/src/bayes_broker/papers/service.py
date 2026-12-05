@@ -8,7 +8,7 @@ from bayes_broker.fetchers.interface import DocumentFetcher
 from bayes_broker.storage.interface import ObjectStore
 
 from .errors import PaperFetchError, PaperNotArchivedError, PaperNotFoundError
-from .models import Paper, PaperId
+from .models import Paper, PaperCategory, PaperId
 
 ARCHIVE_PREFIX: Final = "papers"
 
@@ -36,9 +36,13 @@ class PaperService:
         self._store = store
         self._fetcher = fetcher
 
-    async def all(self) -> Sequence[Paper]:
+    async def all(self, tag: str | None = None) -> Sequence[Paper]:
         async with self._unit_of_work() as uow:
-            return await uow.papers.all()
+            return await uow.papers.all(tag)
+
+    async def categories(self) -> Sequence[PaperCategory]:
+        async with self._unit_of_work() as uow:
+            return await uow.papers.categories()
 
     async def get(self, paper_id: PaperId) -> Paper:
         async with self._unit_of_work() as uow:
@@ -53,10 +57,19 @@ class PaperService:
             raise PaperNotArchivedError(f"{paper.title!r} has no archived copy")
         return ArchivedCopy(paper, await self._store.read(paper.archive_key))
 
-    async def import_papers(self, papers: Sequence[Paper]) -> list[ImportedPaper]:
-        """Add new papers and revise known ones (matched by title and year)."""
+    async def import_papers(
+        self, papers: Sequence[Paper], categories: Sequence[PaperCategory] = ()
+    ) -> list[ImportedPaper]:
+        """Add new papers and revise known ones (matched by title and year), after
+        adding or revising the categories they belong to (matched by key)."""
         imported = []
         async with self._unit_of_work() as uow:
+            for category in categories:
+                existing_category = await uow.papers.get_category(category.key)
+                if existing_category is None:
+                    await uow.papers.add_category(category)
+                else:
+                    existing_category.revise(category)
             for paper in papers:
                 existing = await uow.papers.find(paper.title, paper.year)
                 if existing is None:

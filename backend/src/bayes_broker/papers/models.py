@@ -1,6 +1,7 @@
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from enum import StrEnum
 from typing import NewType, Self, TypedDict
 from urllib.parse import urlsplit
 
@@ -9,6 +10,11 @@ PaperId = NewType("PaperId", uuid.UUID)
 # Teaching copies on course pages aren't official releases: we link to them but
 # never keep a copy.
 _UNOFFICIAL_KINDS = frozenset({"course_copy"})
+
+
+class SummaryBasis(StrEnum):
+    PAPER = "paper"  # Checked against the paper's text.
+    SECONDARY = "secondary"  # Written from the literature; the text wasn't available.
 
 
 class PaperLinkJson(TypedDict):
@@ -52,6 +58,21 @@ class PaperLink:
 
 # Entities are plain dataclasses that know nothing about storage (see users.models).
 @dataclass(eq=False, kw_only=True)
+class PaperCategory:
+    """A section of the library, e.g. "Volatility". Ordered by ``position``."""
+
+    key: str  # kebab-case, e.g. "volatility".
+    name: str
+    description: str | None = None
+    position: int = 0
+
+    def revise(self, other: Self) -> None:
+        self.name = other.name
+        self.description = other.description
+        self.position = other.position
+
+
+@dataclass(eq=False, kw_only=True)
 class Paper:
     """A paper in the team's library. Title and year identify it."""
 
@@ -64,6 +85,10 @@ class Paper:
     start_here: bool = False  # Read first.
     fallback: str | None = None  # Where to look when no link has the paper.
     links: list[PaperLinkJson] = field(default_factory=list)  # In order of preference.
+    category_key: str | None = None
+    tags: list[str] = field(default_factory=list)  # kebab-case topics, e.g. "price-impact".
+    summary: str | None = None  # Markdown with LaTeX math: the key results, explained.
+    summary_basis: SummaryBasis | None = None
     archive_key: str | None = None  # Our copy's key in the object store, once archived.
     id: PaperId = field(default_factory=lambda: PaperId(uuid.uuid4()))
     added_at: datetime = field(default_factory=lambda: datetime.now(UTC))
@@ -78,7 +103,8 @@ class Paper:
         return next((link for link in self.sources if link.archivable), None)
 
     def revise(self, other: Self) -> None:
-        """Take ``other``'s metadata and links, keeping identity and archived copy."""
+        """Take everything from ``other`` but identity and the archived copy: the
+        library being imported is the source of truth."""
         self.authors = list(other.authors)
         self.journal = other.journal
         self.covers = other.covers
@@ -86,3 +112,7 @@ class Paper:
         self.start_here = other.start_here
         self.fallback = other.fallback
         self.links = list(other.links)
+        self.category_key = other.category_key
+        self.tags = list(other.tags)
+        self.summary = other.summary
+        self.summary_basis = other.summary_basis

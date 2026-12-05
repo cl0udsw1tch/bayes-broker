@@ -88,6 +88,15 @@ export const paperLinkSchema = z.object({
 });
 export type PaperLink = z.infer<typeof paperLinkSchema>;
 
+export const paperCategorySchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  position: z.number().int(),
+});
+export type PaperCategory = z.infer<typeof paperCategorySchema>;
+export const paperCategoryListSchema = z.array(paperCategorySchema);
+
 export const paperSchema = z.object({
   id: z.uuid(),
   title: z.string(),
@@ -99,6 +108,11 @@ export const paperSchema = z.object({
   start_here: z.boolean(),
   fallback: z.string().nullable(),
   links: z.array(paperLinkSchema),
+  category: z.string().nullable(),
+  tags: z.array(z.string()),
+  /** Markdown with $inline$ and $$display$$ LaTeX math. */
+  summary: z.string().nullable(),
+  summary_basis: z.enum(["paper", "secondary"]).nullable(),
   archived: z.boolean(),
   added_at: isoDateTime,
 });

@@ -16,6 +16,7 @@ from sqlalchemy import (
     Double,
     Float,
     ForeignKey,
+    Index,
     Integer,
     MetaData,
     SmallInteger,
@@ -32,7 +33,7 @@ from sqlalchemy.orm import registry
 from bayes_broker.backtesting.models import BacktestRun, BacktestRunResult, BacktestStatus
 from bayes_broker.configuration.models import SINGLETON_ID, AppConfiguration
 from bayes_broker.paper_trading.models import PaperTradingSession, PaperTradingStatus
-from bayes_broker.papers.models import Paper
+from bayes_broker.papers.models import Paper, PaperCategory, SummaryBasis
 from bayes_broker.users.models import User
 from bayes_broker.watchlist.models import TrackedTicker
 
@@ -157,7 +158,17 @@ tracked_tickers: Final = Table(
     Column("added_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
 )
 
-# Links are an ordered list always read and written whole, so JSONB.
+paper_categories: Final = Table(
+    "paper_categories",
+    metadata,
+    Column("key", String(64), primary_key=True),
+    Column("name", Text, nullable=False),
+    Column("description", Text),
+    Column("position", SmallInteger, nullable=False),
+)
+
+# Links are an ordered list always read and written whole, so JSONB. Tags are a text
+# array with a GIN index, so filtering by tag is an indexed containment query.
 papers: Final = Table(
     "papers",
     metadata,
@@ -171,9 +182,14 @@ papers: Final = Table(
     Column("start_here", Boolean, nullable=False),
     Column("fallback", Text),
     Column("links", JSONB, nullable=False),
+    Column("category_key", String(64), ForeignKey("paper_categories.key", ondelete="SET NULL")),
+    Column("tags", ARRAY(Text), nullable=False, server_default="{}"),
+    Column("summary", Text),
+    Column("summary_basis", enum_column(SummaryBasis, "summary_basis")),
     Column("archive_key", String(255)),
     Column("added_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
     UniqueConstraint("title", "year"),
+    Index("ix_papers_tags", "tags", postgresql_using="gin"),
 )
 
 _registry: Final = registry(metadata=metadata)
@@ -189,4 +205,5 @@ def map_entities() -> None:
     _registry.map_imperatively(BacktestRunResult, backtest_results)
     _registry.map_imperatively(PaperTradingSession, paper_trading_sessions)
     _registry.map_imperatively(TrackedTicker, tracked_tickers)
+    _registry.map_imperatively(PaperCategory, paper_categories)
     _registry.map_imperatively(Paper, papers)
