@@ -7,10 +7,16 @@ from bayes_broker.fetchers.errors import FetchError
 from bayes_broker.fetchers.interface import DocumentFetcher
 from bayes_broker.storage.interface import ObjectStore
 
-from .errors import PaperFetchError, PaperNotArchivedError, PaperNotFoundError
+from .errors import (
+    InvalidPaperCopyError,
+    PaperFetchError,
+    PaperNotArchivedError,
+    PaperNotFoundError,
+)
 from .models import Paper, PaperCategory, PaperId, PaperKind
 
 ARCHIVE_PREFIX: Final = "papers"
+PDF_SIGNATURE: Final = b"%PDF-"
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +55,13 @@ class PaperService:
             paper = await uow.papers.get(paper_id)
         if paper is None:
             raise PaperNotFoundError(f"No paper {paper_id}")
+        return paper
+
+    async def find(self, title: str, year: int) -> Paper:
+        async with self._unit_of_work() as uow:
+            paper = await uow.papers.find(title, year)
+        if paper is None:
+            raise PaperNotFoundError(f"No paper {title!r} ({year})")
         return paper
 
     async def archived_copy(self, paper_id: PaperId) -> ArchivedCopy:
@@ -93,13 +106,23 @@ class PaperService:
         except FetchError as error:
             raise PaperFetchError(str(error)) from error
         # Hosts answer some requests with an HTML landing or login page instead.
-        if not document.content.startswith(b"%PDF-"):
+        if not document.content.startswith(PDF_SIGNATURE):
             raise PaperFetchError(f"{source.pdf_url} didn't return a PDF")
+        return await self._keep(paper, document.content)
+
+    async def archive_copy(self, paper_id: PaperId, content: bytes) -> Paper:
+        """Archive a PDF we already hold, such as a local file, replacing any archived
+        copy."""
+        if not content.startswith(PDF_SIGNATURE):
+            raise InvalidPaperCopyError("The copy isn't a PDF")
+        return await self._keep(await self.get(paper_id), content)
+
+    async def _keep(self, paper: Paper, content: bytes) -> Paper:
         key = f"{ARCHIVE_PREFIX}/{paper.id}.pdf"
-        await self._store.write(key, document.content, "application/pdf")
+        await self._store.write(key, content, "application/pdf")
         async with self._unit_of_work() as uow:
-            stored = await uow.papers.get(paper_id)
+            stored = await uow.papers.get(paper.id)
             if stored is None:
-                raise PaperNotFoundError(f"No paper {paper_id}")
+                raise PaperNotFoundError(f"No paper {paper.id}")
             stored.archive_key = key
         return stored

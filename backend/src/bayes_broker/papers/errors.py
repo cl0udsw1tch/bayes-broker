@@ -19,3 +19,7 @@ class PaperFetchError(AppError):
 
 class InvalidLibraryError(InvalidRequestError):
     """A library file or folder couldn't be read."""
+
+
+class InvalidPaperCopyError(InvalidRequestError):
+    """A copy offered for the archive isn't a PDF."""

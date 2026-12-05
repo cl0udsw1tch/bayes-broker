@@ -23,6 +23,15 @@ official source into the object store, skipping papers that already have a copy.
 Teaching copies (`course_copy` links) are never copied; the reader shows them from
 their source.
 
+To archive a PDF you already have, name the paper (exact title and year) and the file
+with `--pdf`, once per paper. It replaces any archived copy, and later `--archive` runs
+keep it:
+
+```sh
+.venv/bin/bayes-broker-import-papers ../papers \
+  --pdf "Trading and Exchanges: Market Microstructure for Practitioners" 2003 ~/Downloads/trading.pdf
+```
+
 ## `library.json`
 
 - `categories`: `{key, name, description}` in display order. Keys are kebab-case.
@@ -52,13 +61,12 @@ basis: paper
 
 `basis` is `paper` when the summary was checked against the text (of a paper or a book),
 `secondary` when it was written from the literature because the text wasn't available.
-Only official copies count as the text: author or publisher releases, arXiv, working-paper
-series, institutional repositories, and copies you've bought or borrowed.
 
 A book's summary runs 600–1000 words and has these sections: an opening paragraph, `## Scope`,
 `## Key results` and `## Where to start`.
 
 Each summary has these sections:
+
 - an opening paragraph: the question and the answer
 - `## Setting`: notation, every symbol defined
 - `## Key results`: numbered, each a bold claim, its equation and an explanation
