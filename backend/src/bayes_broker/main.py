@@ -15,6 +15,7 @@ from bayes_broker.db.manager import create_database
 from bayes_broker.fetchers.manager import create_fetcher
 from bayes_broker.health.router import router as health_router
 from bayes_broker.market.router import router as market_router
+from bayes_broker.models.router import router as models_router
 from bayes_broker.paper_trading.router import router as paper_trading_router
 from bayes_broker.papers.router import router as papers_router
 from bayes_broker.settings import Settings
@@ -57,6 +58,7 @@ def create_app() -> FastAPI:
         market_router,
         watchlist_router,
         papers_router,
+        models_router,
         backtesting_router,
         paper_trading_router,
     ):

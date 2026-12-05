@@ -8,6 +8,7 @@ migrations are generated from ``metadata``.
 from typing import Final
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Column,
@@ -32,6 +33,7 @@ from sqlalchemy.orm import registry
 
 from bayes_broker.backtesting.models import BacktestRun, BacktestRunResult, BacktestStatus
 from bayes_broker.configuration.models import SINGLETON_ID, AppConfiguration
+from bayes_broker.models.models import ModelOrigin, TrainedModel
 from bayes_broker.paper_trading.models import PaperTradingSession, PaperTradingStatus
 from bayes_broker.papers.models import Paper, PaperCategory, PaperKind, SummaryBasis
 from bayes_broker.users.models import User
@@ -195,6 +197,32 @@ papers: Final = Table(
     Index("ix_papers_tags", "tags", postgresql_using="gin"),
 )
 
+# The format is a plugin key, so a plain string rather than a CHECK-constrained enum:
+# adding a format plugin needs no migration. Versions count up from 1 within a key.
+trained_models: Final = Table(
+    "trained_models",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("key", String(64), nullable=False),
+    Column("version", Integer, nullable=False),
+    Column("name", Text, nullable=False),
+    Column("description", Text),
+    Column("format", String(32), nullable=False),
+    Column("origin", enum_column(ModelOrigin, "model_origin"), nullable=False),
+    Column("sha256", String(64), nullable=False),
+    Column("size_bytes", BigInteger, nullable=False),
+    Column("storage_key", String(255), nullable=False),
+    Column("source_repo", String(64)),
+    Column("source_commit", String(40)),
+    Column("source_path", Text),
+    Column("trained_at", DateTime(timezone=True)),
+    Column("parameters", JSONB, nullable=False, server_default="{}"),
+    Column("metrics", JSONB, nullable=False, server_default="{}"),
+    Column("registered_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
+    UniqueConstraint("key", "version"),
+    CheckConstraint("version > 0", name="positive_model_version"),
+)
+
 _registry: Final = registry(metadata=metadata)
 
 
@@ -210,3 +238,4 @@ def map_entities() -> None:
     _registry.map_imperatively(TrackedTicker, tracked_tickers)
     _registry.map_imperatively(PaperCategory, paper_categories)
     _registry.map_imperatively(Paper, papers)
+    _registry.map_imperatively(TrainedModel, trained_models)

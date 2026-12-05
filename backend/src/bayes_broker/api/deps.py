@@ -12,6 +12,7 @@ from bayes_broker.configuration.service import ConfigurationService
 from bayes_broker.container import Container
 from bayes_broker.health.service import HealthService
 from bayes_broker.market.service import MarketService
+from bayes_broker.models.service import ModelService
 from bayes_broker.paper_trading.service import PaperTradingService
 from bayes_broker.papers.service import PaperService
 from bayes_broker.users.errors import UserNotFoundError
@@ -77,6 +78,10 @@ def get_paper_service(container: ContainerDep) -> PaperService:
     return PaperService(container.database.unit_of_work, container.store, container.fetcher)
 
 
+def get_model_service(container: ContainerDep) -> ModelService:
+    return ModelService(container.database.unit_of_work, container.store)
+
+
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 ConfigurationServiceDep = Annotated[ConfigurationService, Depends(get_configuration_service)]
 AlgorithmCatalogDep = Annotated[AlgorithmCatalog, Depends(get_algorithm_catalog)]
@@ -87,6 +92,7 @@ MarketServiceDep = Annotated[MarketService, Depends(get_market_service)]
 WatchlistServiceDep = Annotated[WatchlistService, Depends(get_watchlist_service)]
 AnalysisServiceDep = Annotated[AnalysisService, Depends(get_analysis_service)]
 PaperServiceDep = Annotated[PaperService, Depends(get_paper_service)]
+ModelServiceDep = Annotated[ModelService, Depends(get_model_service)]
 
 
 async def get_current_user(

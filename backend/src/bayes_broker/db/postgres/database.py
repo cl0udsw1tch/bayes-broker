@@ -9,6 +9,7 @@ from bayes_broker.db.interface import Database, UnitOfWork
 from .repositories.backtesting import PostgresBacktestRepository
 from .repositories.configuration import PostgresConfigurationRepository
 from .repositories.health import PostgresHealthRepository
+from .repositories.models import PostgresModelRepository
 from .repositories.paper_trading import PostgresPaperTradingRepository
 from .repositories.papers import PostgresPaperRepository
 from .repositories.users import PostgresUserRepository
@@ -27,6 +28,7 @@ class PostgresUnitOfWork:
         self.health = PostgresHealthRepository(session)
         self.watchlist = PostgresWatchlistRepository(session)
         self.papers = PostgresPaperRepository(session)
+        self.models = PostgresModelRepository(session)
 
 
 class PostgresDatabase(Database):

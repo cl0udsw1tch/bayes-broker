@@ -25,6 +25,7 @@ cp .env.example .env                       # then fill in DATABASE_URL and AWS__
 .venv/bin/alembic upgrade head             # creates tables and the configuration row
 .venv/bin/bayes-broker-register-user you@example.com "Your Name"
 .venv/bin/bayes-broker-import-papers ../papers --archive    # optional: the paper library (repo folder papers/)
+.venv/bin/bayes-broker-repos sync                          # optional: clone the outside repos in subrepos/manifest.json
 .venv/bin/uvicorn bayes_broker.main:create_app --factory --reload
 ```
 
@@ -90,6 +91,8 @@ src/bayes_broker/
 │
 ├── users/  configuration/  backtesting/  paper_trading/  health/  watchlist/   ── Feature modules
 ├── papers/                 The paper library (categories, tags, summaries) imported from the repo's papers/ folder; archived PDFs in the object store
+├── models/                 Trained model files in the object store, with format plugins (formats/) and provenance in Postgres
+├── subrepos/               Outside repositories as local clones pinned by the repo's subrepos/manifest.json (CLI only)
 ├── market/                 Historical series for charts: bars, contracts, contract history
 ├── analysis/               Runs a Bayesian algorithm over history for the algorithm page
 ├── algorithm_catalog/      Algorithm discovery, parameter validation, fingerprints
@@ -131,7 +134,7 @@ Vendor keys are stored as plain strings, so adding a vendor needs no database mi
 
 ## Feature modules
 
-`users`, `configuration`, `backtesting`, `paper_trading`, `health`, `watchlist` and `papers` share one anatomy:
+`users`, `configuration`, `backtesting`, `paper_trading`, `health`, `watchlist`, `papers` and `models` share one anatomy:
 
 | File | Holds |
 | --- | --- |

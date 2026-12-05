@@ -8,3 +8,5 @@ from typing import Final
 # the same configuration whichever directory they're started from.
 BACKEND_ROOT: Final = Path(__file__).resolve().parents[2]
 ENV_FILE: Final = BACKEND_ROOT / ".env"
+# The repository root, which holds tracked content folders such as papers/ and subrepos/.
+REPO_ROOT: Final = BACKEND_ROOT.parent

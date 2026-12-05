@@ -1,13 +1,11 @@
 from datetime import datetime
-from typing import Annotated, Self
+from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .models import Paper, PaperCategory, PaperId, PaperKind, PaperLink, SummaryBasis
+from bayes_broker.schema_types import Slug
 
-# kebab-case, e.g. "price-impact" or "order-flow-and-price-impact".
-_SLUG = r"^[a-z0-9]+(-[a-z0-9]+)*$"
-Slug = Annotated[str, Field(pattern=_SLUG, max_length=64)]
+from .models import Paper, PaperCategory, PaperId, PaperKind, PaperLink, SummaryBasis
 
 
 class PaperCategoryRead(BaseModel):
