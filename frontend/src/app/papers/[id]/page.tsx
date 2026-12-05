@@ -58,7 +58,7 @@ async function PaperDetail({ params }: { params: Promise<{ id: string }> }) {
             {category && <Badge className="normal-case">{category.name}</Badge>}
             {paper.start_here && <Badge variant="accent">Start here</Badge>}
             {paper.archived && <Badge variant="accent">Archived</Badge>}
-            {!paper.free && <Badge variant="warning">Paywalled</Badge>}
+            {!paper.free && !paper.archived && <Badge variant="warning">Paywalled</Badge>}
           </div>
         }
       />

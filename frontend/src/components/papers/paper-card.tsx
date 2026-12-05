@@ -34,7 +34,7 @@ export function PaperCard({ paper }: { paper: Paper }) {
           <CardTitle className="text-base text-pretty">{title}</CardTitle>
           <div className="flex shrink-0 gap-1.5">
             {paper.start_here && <Badge variant="accent">Start here</Badge>}
-            {!paper.free && <Badge variant="warning">Paywalled</Badge>}
+            {!paper.free && !paper.archived && <Badge variant="warning">Paywalled</Badge>}
           </div>
         </div>
         <p className="text-xs text-fg-subtle">{paperByline(paper)}</p>
