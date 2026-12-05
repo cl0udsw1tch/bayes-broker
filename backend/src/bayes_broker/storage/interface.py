@@ -1,9 +1,9 @@
-"""The storage contract: where market-data files live.
+"""The storage contract: where the project's files live.
 
-Engines query Parquet with DuckDB directly against the store, so a store hands out
-DuckDB-readable locations and registers whatever credentials DuckDB needs to read
-them. A storage plugin is a subpackage of ``storage`` exposing
-``PLUGIN: StoragePlugin``.
+Market data is Parquet that engines query with DuckDB directly against the store, so a
+store hands out DuckDB-readable locations and registers whatever credentials DuckDB
+needs to read them. Documents (such as archived papers) are read and written whole.
+A storage plugin is a subpackage of ``storage`` exposing ``PLUGIN: StoragePlugin``.
 """
 
 from collections.abc import Callable
@@ -22,6 +22,14 @@ class ObjectStore(Protocol):
 
     def configure(self, connection: DuckDBPyConnection) -> None:
         """Prepare ``connection`` to read this store (extensions, credentials)."""
+        ...
+
+    async def read(self, key: str) -> bytes:
+        """The object at ``key``. Raises ``StoredObjectNotFoundError`` if there is none."""
+        ...
+
+    async def write(self, key: str, data: bytes, content_type: str) -> None:
+        """Store ``data`` at ``key``, replacing any object already there."""
         ...
 
 

@@ -7,6 +7,10 @@ import { backendHeaders, backendUrl } from "@/lib/backend";
 
 type Context = { params: Promise<{ path: string[] }> };
 
+// Response headers the browser needs beyond the content type: a served file's name and
+// how long it may be cached (archived papers).
+const PASSED_HEADERS = ["Content-Disposition", "Cache-Control"] as const;
+
 async function forward(request: Request, { params }: Context): Promise<Response> {
   await connection();
   const { path } = await params;
@@ -17,10 +21,12 @@ async function forward(request: Request, { params }: Context): Promise<Response>
     headers: backendHeaders({ "Content-Type": "application/json" }),
     body,
   });
-  return new Response(upstream.status === 204 ? null : upstream.body, {
-    status: upstream.status,
-    headers: { "Content-Type": upstream.headers.get("Content-Type") ?? "application/json" },
-  });
+  const headers = new Headers({ "Content-Type": upstream.headers.get("Content-Type") ?? "application/json" });
+  for (const name of PASSED_HEADERS) {
+    const value = upstream.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  return new Response(upstream.status === 204 ? null : upstream.body, { status: upstream.status, headers });
 }
 
 export { forward as DELETE, forward as GET, forward as POST, forward as PUT };

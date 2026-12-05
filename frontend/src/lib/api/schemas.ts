@@ -80,6 +80,31 @@ export const trackedTickerSchema = z.object({
 export type TrackedTicker = z.infer<typeof trackedTickerSchema>;
 export const trackedTickerListSchema = z.array(trackedTickerSchema);
 
+export const paperLinkSchema = z.object({
+  kind: z.string(),
+  url: z.url(),
+  note: z.string().nullable(),
+  pdf_url: z.url().nullable(),
+});
+export type PaperLink = z.infer<typeof paperLinkSchema>;
+
+export const paperSchema = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  authors: z.array(z.string()),
+  year: z.number().int(),
+  journal: z.string().nullable(),
+  covers: z.string().nullable(),
+  free: z.boolean(),
+  start_here: z.boolean(),
+  fallback: z.string().nullable(),
+  links: z.array(paperLinkSchema),
+  archived: z.boolean(),
+  added_at: isoDateTime,
+});
+export type Paper = z.infer<typeof paperSchema>;
+export const paperListSchema = z.array(paperSchema);
+
 const estimateSchema = z.object({ mean: z.number(), std: z.number() });
 export type Estimate = z.infer<typeof estimateSchema>;
 const decisionSchema = z.enum(["buy", "sell", "hold"]);

@@ -10,6 +10,7 @@ from .repositories.backtesting import PostgresBacktestRepository
 from .repositories.configuration import PostgresConfigurationRepository
 from .repositories.health import PostgresHealthRepository
 from .repositories.paper_trading import PostgresPaperTradingRepository
+from .repositories.papers import PostgresPaperRepository
 from .repositories.users import PostgresUserRepository
 from .repositories.watchlist import PostgresWatchlistRepository
 from .tables import map_entities
@@ -25,6 +26,7 @@ class PostgresUnitOfWork:
         self.paper_trading = PostgresPaperTradingRepository(session)
         self.health = PostgresHealthRepository(session)
         self.watchlist = PostgresWatchlistRepository(session)
+        self.papers = PostgresPaperRepository(session)
 
 
 class PostgresDatabase(Database):

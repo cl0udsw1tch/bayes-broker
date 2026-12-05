@@ -44,6 +44,8 @@ The app runs at <http://localhost:3000>. The home page shows whether the backend
 | `/algorithms` | Every algorithm in the backend's registry, by name. |
 | `/algorithms/[key]` | One algorithm. A Bayesian one gets the analysis workbench: its chart over a contract's history (mock or real data), the decision at the current tick (premium, MAP forecast, forecast σ, buy/sell/hold, state estimates, fingerprint), its configuration, and its equations. Drag across the chart to set the prior window; click a bar to make it the current tick. Others show their default configuration. |
 | `/history` | One price chart per tracked ticker, each with its own data source and range. Track and untrack tickers here. |
+| `/papers` | The paper library: "start here" papers first, then the rest. A paper that can be shown in the app opens the reader; one that can't opens its link. |
+| `/papers/[id]` | The reader: the paper's PDF in a frame (our archived copy, served from the object store, or a PDF the paper's links lead to), and its links. |
 | `/ui` | The component library. |
 
 Every chart takes range presets, zoom (shrink/expand around the centre), pan, and exact start/end dates, all kept inside the data's coverage.
@@ -72,12 +74,14 @@ frontend/src/
 ├── app/                    # Routes (App Router)
 │   ├── algorithms/         # /algorithms and /algorithms/[key]
 │   ├── history/            # /history, plus its Server Actions
+│   ├── papers/             # /papers and the reader at /papers/[id]
 │   ├── api/[...path]/      # Proxy to the backend for client-side reads
 │   └── ui/                 # Component showcase at /ui
 ├── components/
 │   ├── algorithms/         # Analysis workbench, chart, readout, generated parameter form
 │   ├── charts/             # Chart.js theme, range controls, price chart
 │   ├── history/            # Ticker chart card, track form
+│   ├── papers/             # Paper card, PDF reader
 │   ├── layout/             # App shell (header, nav, page header)
 │   ├── math/               # KaTeX rendering (server-side)
 │   └── ui/                 # Shared UI component library

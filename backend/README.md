@@ -24,6 +24,7 @@ python3 -m venv .venv
 cp .env.example .env                       # then fill in DATABASE_URL and AWS__* (see Configuration)
 .venv/bin/alembic upgrade head             # creates tables and the configuration row
 .venv/bin/bayes-broker-register-user you@example.com "Your Name"
+.venv/bin/bayes-broker-import-papers papers.json --archive   # optional: the paper library
 .venv/bin/uvicorn bayes_broker.main:create_app --factory --reload
 ```
 
@@ -51,11 +52,16 @@ src/bayes_broker/
 │       ├── repositories/   One file per feature: the only place queries live
 │       └── migrations/     Alembic
 │
-├── storage/                ── Object storage component (market-data files) ───
+├── storage/                ── Object storage component (market data, archived documents) ───
 │   ├── interface.py        ObjectStore
 │   ├── manager.py          create_store()
 │   ├── s3/                 Plugin: Amazon S3 (+ the account-guarded bayes-broker-aws CLI)
 │   └── local/              Plugin: a local directory
+│
+├── fetchers/               ── Document download component ───────────────────
+│   ├── interface.py        DocumentFetcher, Document
+│   ├── manager.py          create_fetcher()
+│   └── http/               Plugin: direct HTTP download
 │
 ├── auth/                   ── Authentication component ───────────────────────
 │   ├── interface.py        Authenticator
@@ -83,6 +89,7 @@ src/bayes_broker/
 │   └── kalman/             Kalman filters: shared settings, model and base; windowed and running variants
 │
 ├── users/  configuration/  backtesting/  paper_trading/  health/  watchlist/   ── Feature modules
+├── papers/                 The paper library: metadata in Postgres, archived PDFs in the object store
 ├── market/                 Historical series for charts: bars, contracts, contract history
 ├── analysis/               Runs a Bayesian algorithm over history for the algorithm page
 ├── algorithm_catalog/      Algorithm discovery, parameter validation, fingerprints
@@ -107,6 +114,7 @@ Each extensible component follows the same three-part shape:
 | --- | --- | --- | --- |
 | Database | `db.interface.Database` / `UnitOfWork` | `DATABASE_BACKEND` | `postgres` |
 | Storage | `storage.interface.ObjectStore` | `STORAGE_BACKEND` | `s3`, `local` |
+| Fetchers | `fetchers.interface.DocumentFetcher` | `FETCHER_BACKEND` | `http` |
 | Auth | `auth.interface.Authenticator` | `AUTH_BACKEND` | `dev_header` |
 | Vendors | `vendors.interface` ports | The app's configuration (database), per capability; history sources per request | `quantconnect`, `options_dataset_hist`, `mock`; planned: `alpaca`, `alpha_vantage`, `cutemarkets`, `databento`, `dolthub`, `interactive_brokers`, `massive`, `orats`, `tastytrade`, `thetadata`, `tradier` |
 | Pricing | `pricing.interface.OptionPricer` | The algorithm's configuration (`pricing.model`) | `black_scholes` |
@@ -123,7 +131,7 @@ Vendor keys are stored as plain strings, so adding a vendor needs no database mi
 
 ## Feature modules
 
-`users`, `configuration`, `backtesting`, `paper_trading` and `health` share one anatomy:
+`users`, `configuration`, `backtesting`, `paper_trading`, `health`, `watchlist` and `papers` share one anatomy:
 
 | File | Holds |
 | --- | --- |
@@ -139,7 +147,7 @@ Each database plugin implements every feature's repository interface (`db/<plugi
 ## Rules the structure enforces
 
 - **Database queries live only in a database plugin's `repositories/`.** Services get repositories through a `UnitOfWork`: one transaction per `async with`, committed on success and rolled back on error.
-- **External calls live only in plugin packages** (`vendors/<vendor>/`, `storage/<store>/`). The rest of the app depends on the interfaces.
+- **External calls live only in plugin packages** (`vendors/<vendor>/`, `storage/<store>/`, `fetchers/<fetcher>/`). The rest of the app depends on the interfaces.
 - **No transaction stays open across a vendor call.** Backtests and paper deployments run as background tasks, taking short transactions between vendor calls.
 - **Concurrency-sensitive writes rely on the database**, not check-then-act. Email uniqueness is a unique index; a paper session's stop is claimed under a row lock (`RUNNING → STOPPING`) before the broker call.
 - **Algorithms never import a vendor SDK.** They use `AlgorithmContext`, and each engine adapts its runtime to it. `algorithms/`, and what they import (`inference/`, `pricing/`, `plugins.py`), use only the stdlib and numpy and stay Python 3.11-compatible, because they're uploaded into QuantConnect's runtime.
@@ -174,7 +182,7 @@ New algorithms register in `algorithms/__init__.py` (`ALGORITHMS`), and the API 
 
 ### Add object storage (e.g. `storage/r2/` for Cloudflare R2)
 
-Implement `ObjectStore`: `location(key)` returns a path DuckDB can read, and `configure(connection)` registers whatever DuckDB needs to read it (for R2, the S3 secret with R2's endpoint). Then expose `PLUGIN = StoragePlugin(...)` and select it with `STORAGE_BACKEND=r2`. Data vendors keep working unchanged, because they only ask the store for locations.
+Implement `ObjectStore`: `location(key)` returns a path DuckDB can read, `configure(connection)` registers whatever DuckDB needs to read it (for R2, the S3 secret with R2's endpoint), and `read(key)`/`write(key, data, content_type)` move whole objects such as archived papers (raise `StoredObjectNotFoundError` for a missing key). Then expose `PLUGIN = StoragePlugin(...)` and select it with `STORAGE_BACKEND=r2`. Data vendors keep working unchanged, because they only ask the store for locations.
 
 ### Add an auth provider (e.g. `auth/supabase/`)
 
@@ -200,11 +208,11 @@ All settings come from `backend/.env`, read by absolute path. Credentials live o
 
 | Variable | Read by | Purpose |
 | --- | --- | --- |
-| `DATABASE_BACKEND`, `STORAGE_BACKEND`, `AUTH_BACKEND` | core `Settings` | Which plugin backs each component |
+| `DATABASE_BACKEND`, `STORAGE_BACKEND`, `AUTH_BACKEND`, `FETCHER_BACKEND` | core `Settings` | Which plugin backs each component |
 | `ENGINE_POLL_SECONDS` | core `Settings` | Status poll interval for running backtests |
 | `DATABASE_URL` | `db/postgres` | `postgresql+asyncpg://…` |
 | `AWS__ACCOUNT_ID`, `AWS__ACCESS_KEY_ID`, `AWS__SECRET_ACCESS_KEY`, `AWS__REGION`, `AWS__BUCKET` | `storage/s3` | The project's own AWS account; see [docs/aws.md](../docs/aws.md) |
-| `LOCAL_STORAGE__ROOT` | `storage/local` | Directory for market-data files |
+| `LOCAL_STORAGE__ROOT` | `storage/local` | Directory for market-data files and archived papers (`papers/`) |
 | `QUANTCONNECT__USER_ID`, `QUANTCONNECT__API_TOKEN`, `QUANTCONNECT__ORGANIZATION_ID` | `vendors/quantconnect` | API access (Researcher tier) |
 
 Run AWS CLI commands through `.venv/bin/bayes-broker-aws …`. It refuses to run unless the credentials belong to `AWS__ACCOUNT_ID`.

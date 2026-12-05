@@ -12,9 +12,11 @@ from bayes_broker.backtesting.router import router as backtesting_router
 from bayes_broker.configuration.router import router as configuration_router
 from bayes_broker.container import Container
 from bayes_broker.db.manager import create_database
+from bayes_broker.fetchers.manager import create_fetcher
 from bayes_broker.health.router import router as health_router
 from bayes_broker.market.router import router as market_router
 from bayes_broker.paper_trading.router import router as paper_trading_router
+from bayes_broker.papers.router import router as papers_router
 from bayes_broker.settings import Settings
 from bayes_broker.storage.manager import create_store
 from bayes_broker.users.router import router as users_router
@@ -36,6 +38,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 vendors=vendors,
                 algorithms=AlgorithmCatalog(),
                 authenticator=create_authenticator(settings.auth_backend),
+                fetcher=create_fetcher(settings.fetcher_backend),
             )
             yield
     finally:
@@ -53,6 +56,7 @@ def create_app() -> FastAPI:
         analysis_router,
         market_router,
         watchlist_router,
+        papers_router,
         backtesting_router,
         paper_trading_router,
     ):

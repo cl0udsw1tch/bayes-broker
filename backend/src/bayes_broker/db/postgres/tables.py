@@ -8,6 +8,7 @@ migrations are generated from ``metadata``.
 from typing import Final
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Column,
     Date,
@@ -21,15 +22,17 @@ from sqlalchemy import (
     String,
     Table,
     Text,
+    UniqueConstraint,
     Uuid,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import registry
 
 from bayes_broker.backtesting.models import BacktestRun, BacktestRunResult, BacktestStatus
 from bayes_broker.configuration.models import SINGLETON_ID, AppConfiguration
 from bayes_broker.paper_trading.models import PaperTradingSession, PaperTradingStatus
+from bayes_broker.papers.models import Paper
 from bayes_broker.users.models import User
 from bayes_broker.watchlist.models import TrackedTicker
 
@@ -154,6 +157,25 @@ tracked_tickers: Final = Table(
     Column("added_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
 )
 
+# Links are an ordered list always read and written whole, so JSONB.
+papers: Final = Table(
+    "papers",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("title", Text, nullable=False),
+    Column("authors", ARRAY(Text), nullable=False),
+    Column("year", SmallInteger, nullable=False),
+    Column("journal", Text),
+    Column("covers", Text),
+    Column("free", Boolean, nullable=False),
+    Column("start_here", Boolean, nullable=False),
+    Column("fallback", Text),
+    Column("links", JSONB, nullable=False),
+    Column("archive_key", String(255)),
+    Column("added_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
+    UniqueConstraint("title", "year"),
+)
+
 _registry: Final = registry(metadata=metadata)
 
 
@@ -167,3 +189,4 @@ def map_entities() -> None:
     _registry.map_imperatively(BacktestRunResult, backtest_results)
     _registry.map_imperatively(PaperTradingSession, paper_trading_sessions)
     _registry.map_imperatively(TrackedTicker, tracked_tickers)
+    _registry.map_imperatively(Paper, papers)

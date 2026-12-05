@@ -13,6 +13,7 @@ export function SiteHeader() {
           <NavLink href="/">Overview</NavLink>
           <NavLink href="/algorithms">Algorithms</NavLink>
           <NavLink href="/history">History</NavLink>
+          <NavLink href="/papers">Papers</NavLink>
           <NavLink href="/ui">Components</NavLink>
         </nav>
       </div>

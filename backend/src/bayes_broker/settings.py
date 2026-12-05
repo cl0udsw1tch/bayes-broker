@@ -17,4 +17,5 @@ class Settings(BaseSettings):
     database_backend: str = "postgres"
     storage_backend: str = "s3"
     auth_backend: str = "dev_header"
+    fetcher_backend: str = "http"
     engine_poll_seconds: float = 10.0

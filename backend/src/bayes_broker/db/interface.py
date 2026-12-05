@@ -15,6 +15,7 @@ from bayes_broker.backtesting.repository import BacktestRepository
 from bayes_broker.configuration.repository import ConfigurationRepository
 from bayes_broker.health.repository import HealthRepository
 from bayes_broker.paper_trading.repository import PaperTradingRepository
+from bayes_broker.papers.repository import PaperRepository
 from bayes_broker.plugins import Plugin
 from bayes_broker.users.repository import UserRepository
 from bayes_broker.watchlist.repository import WatchlistRepository
@@ -44,6 +45,9 @@ class UnitOfWork(Protocol):
 
     @property
     def watchlist(self) -> WatchlistRepository: ...
+
+    @property
+    def papers(self) -> PaperRepository: ...
 
 
 type UnitOfWorkFactory = Callable[[], AbstractAsyncContextManager[UnitOfWork]]

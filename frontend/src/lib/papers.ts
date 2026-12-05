@@ -1,0 +1,41 @@
+import type { Paper } from "@/lib/api/schemas";
+
+/** Somewhere the reader can frame the paper's PDF from. */
+export type ReaderSource = { key: string; label: string; url: string };
+
+const LINK_KINDS: Record<string, string> = {
+  arxiv: "arXiv",
+  author: "Author's copy",
+  working_paper: "Working paper",
+  repository: "Repository",
+  publisher: "Publisher",
+  course_copy: "Course copy",
+  abstract: "Abstract",
+  summary: "Summary",
+  derivation: "Derivation",
+};
+
+export function linkKindLabel(kind: string): string {
+  return LINK_KINDS[kind] ?? kind.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
+}
+
+/** Our archived copy first (served by the backend, so it always frames), then the PDFs the links lead to. */
+export function readerSources(paper: Paper): ReaderSource[] {
+  const sources: ReaderSource[] = paper.archived
+    ? [{ key: "archive", label: "Archived copy", url: `/api/papers/${paper.id}/pdf` }]
+    : [];
+  paper.links.forEach((link, index) => {
+    if (link.pdf_url) sources.push({ key: `link-${index}`, label: linkKindLabel(link.kind), url: link.pdf_url });
+  });
+  return sources;
+}
+
+/** "Avellaneda and Lee", "Cont, Kukanov and Stoikov". */
+export function formatAuthors(authors: string[]): string {
+  if (authors.length <= 2) return authors.join(" and ");
+  return `${authors.slice(0, -1).join(", ")} and ${authors.at(-1)}`;
+}
+
+export function paperByline(paper: Paper): string {
+  return [formatAuthors(paper.authors), paper.journal, String(paper.year)].filter(Boolean).join(" · ");
+}
